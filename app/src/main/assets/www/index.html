@@ -2,424 +2,1863 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="description" content="Voice-enabled offline-first JARVIS mobile prototype to interact, assign tasks, track status updates, run timers, and use compact widget mode." />
-  <meta name="theme-color" content="#0c1116" id="metaThemeColor" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="JARVIS" />
-  <title>JARVIS Task Hub</title>
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-  <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-  <link rel="stylesheet" href="./styles.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>J.A.R.V.I.S. — Interactive HUD & Floating Widget</title>
+  <script src="./tailwind.js"></script>
+  <style>
+    :root {
+      --accent: #00d4ff;
+      --accent-rgb: 0, 212, 255;
+      --accent-2: #0ea5e9;
+      --accent-soft: rgba(0, 212, 255, 0.14);
+      --accent-border: rgba(0, 212, 255, 0.34);
+      --bg-deep: #040911;
+      --bg-panel: rgba(8, 18, 32, 0.82);
+      --bg-card: rgba(11, 25, 44, 0.72);
+      --text-main: #e6f4ff;
+      --text-muted: #7ea3c4;
+      --danger: #ff4d6d;
+      --warn: #ffbe0b;
+    }
+
+    body[data-theme="amber"] {
+      --accent: #ffaa00;
+      --accent-rgb: 255, 170, 0;
+      --accent-2: #f97316;
+      --accent-soft: rgba(255, 170, 0, 0.14);
+      --accent-border: rgba(255, 170, 0, 0.36);
+      --bg-deep: #0c0803;
+      --bg-panel: rgba(28, 18, 7, 0.84);
+      --bg-card: rgba(38, 25, 10, 0.72);
+      --text-main: #fff4df;
+      --text-muted: #c29e6c;
+    }
+
+    body[data-theme="crimson"] {
+      --accent: #ff3b5c;
+      --accent-rgb: 255, 59, 92;
+      --accent-2: #f43f5e;
+      --accent-soft: rgba(255, 59, 92, 0.14);
+      --accent-border: rgba(255, 59, 92, 0.36);
+      --bg-deep: #0d0508;
+      --bg-panel: rgba(30, 10, 16, 0.84);
+      --bg-card: rgba(42, 14, 22, 0.72);
+      --text-main: #ffe9ee;
+      --text-muted: #c2808e;
+    }
+
+    body[data-theme="stealth"] {
+      --accent: #10e5a0;
+      --accent-rgb: 16, 229, 160;
+      --accent-2: #14b8a6;
+      --accent-soft: rgba(16, 229, 160, 0.13);
+      --accent-border: rgba(16, 229, 160, 0.34);
+      --bg-deep: #040d0a;
+      --bg-panel: rgba(7, 26, 20, 0.84);
+      --bg-card: rgba(10, 34, 26, 0.72);
+      --text-main: #e2fff5;
+      --text-muted: #6fb09a;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .hud-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(var(--accent-rgb), 0.10), transparent 55%),
+        radial-gradient(circle at 85% 10%, rgba(var(--accent-rgb), 0.06), transparent 40%),
+        linear-gradient(rgba(var(--accent-rgb), 0.035) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(var(--accent-rgb), 0.035) 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+      z-index: 0;
+    }
+
+    .hud-bg::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.08) 0px,
+        rgba(0, 0, 0, 0.08) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      opacity: 0.45;
+    }
+
+    .glass-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--accent-border);
+      box-shadow:
+        0 0 0 1px rgba(var(--accent-rgb), 0.06) inset,
+        0 18px 48px rgba(0, 0, 0, 0.55),
+        0 0 28px rgba(var(--accent-rgb), 0.08);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+
+    .glass-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(var(--accent-rgb), 0.18);
+    }
+
+    .accent-text { color: var(--accent); }
+    .muted-text { color: var(--text-muted); }
+    .accent-btn {
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent);
+      transition: background 0.18s ease, transform 0.12s ease, box-shadow 0.18s ease;
+    }
+    .accent-btn:hover {
+      background: rgba(var(--accent-rgb), 0.24);
+      box-shadow: 0 0 16px rgba(var(--accent-rgb), 0.28);
+    }
+    .accent-btn:active { transform: scale(0.97); }
+
+    .accent-solid {
+      background: var(--accent);
+      color: #04101c;
+      font-weight: 600;
+      transition: filter 0.15s ease, transform 0.12s ease, box-shadow 0.18s ease;
+    }
+    .accent-solid:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 0 20px rgba(var(--accent-rgb), 0.48);
+    }
+    .accent-solid:active { transform: scale(0.97); }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 9999px;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      animation: dotPulse 1.8s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .listening-ring {
+      animation: listenGlow 1.1s ease-in-out infinite alternate;
+    }
+    @keyframes listenGlow {
+      from { box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.35); }
+      to { box-shadow: 0 0 26px rgba(var(--accent-rgb), 0.85); }
+    }
+
+    /* Custom scrollbar */
+    .hud-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .hud-scroll::-webkit-scrollbar-track { background: transparent; }
+    .hud-scroll::-webkit-scrollbar-thumb {
+      background: rgba(var(--accent-rgb), 0.28);
+      border-radius: 9999px;
+    }
+
+    /* Corner bracket decorations */
+    .hud-corners { position: relative; }
+    .hud-corners::before, .hud-corners::after {
+      content: "";
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: var(--accent);
+      pointer-events: none;
+      opacity: 0.7;
+    }
+    .hud-corners::before {
+      top: -1px; left: -1px;
+      border-top: 2px solid var(--accent);
+      border-left: 2px solid var(--accent);
+      border-top-left-radius: 12px;
+    }
+    .hud-corners::after {
+      bottom: -1px; right: -1px;
+      border-bottom: 2px solid var(--accent);
+      border-right: 2px solid var(--accent);
+      border-bottom-right-radius: 12px;
+    }
+
+    .drag-handle { cursor: grab; touch-action: none; }
+    .drag-handle:active { cursor: grabbing; }
+
+    /* Mode views */
+    #compactWidget {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      width: min(360px, calc(100vw - 24px));
+      z-index: 40;
+    }
+
+    #orbDock {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 45;
+    }
+
+    .chip {
+      background: rgba(var(--accent-rgb), 0.08);
+      border: 1px solid rgba(var(--accent-rgb), 0.22);
+      color: var(--text-main);
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .chip:hover {
+      background: rgba(var(--accent-rgb), 0.18);
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    /* Desktop wallpaper preview backdrop shown behind compact/orb modes */
+    #desktopPreview {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      pointer-events: none;
+    }
+    #desktopPreview:not(.hidden) {
+      display: flex;
+    }
+  </style>
 </head>
-<body>
-  <div class="app-shell">
-    <!-- Compact Floating Widget Shell -->
-    <section id="widgetShell" class="widget-shell" aria-label="JARVIS compact widget">
-      <div class="widget-top">
-        <div class="widget-title-wrap">
-          <h2 class="widget-title">JARVIS Widget</h2>
-          <span id="widgetStats" class="widget-stats">0 active</span>
-        </div>
-        <div class="header-actions">
-          <button type="button" id="widgetTtsBtn" class="icon-btn is-on" aria-label="Toggle voice reply" title="Voice reply">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-              <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-              <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-            </svg>
-          </button>
-          <button type="button" id="exitWidgetBtn" class="icon-btn" aria-label="Expand full app" title="Expand app">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="15 3 21 3 21 9"/>
-              <polyline points="9 21 3 21 3 15"/>
-              <line x1="21" y1="3" x2="14" y2="10"/>
-              <line x1="3" y1="21" x2="10" y2="14"/>
-            </svg>
-          </button>
-        </div>
-      </div>
+<body data-theme="cobalt">
+  <div class="hud-bg"></div>
 
-      <div class="widget-center">
-        <button type="button" id="widgetOrbBtn" class="voice-orb widget-orb" aria-label="Tap to speak command">
-          <svg viewBox="0 0 120 120" aria-hidden="true">
-            <circle cx="60" cy="60" r="54" fill="var(--accent-dim)" class="orb-halo" />
-            <circle cx="60" cy="60" r="46" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-dasharray="28 12 10 12" class="orb-outer" />
-            <circle cx="60" cy="60" r="34" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="16 10" opacity="0.7" class="orb-inner" />
-            <circle cx="60" cy="60" r="14" fill="var(--accent)" class="orb-core" />
-          </svg>
-        </button>
-        <div class="widget-status-copy">
-          <p id="widgetStateLabel" class="widget-status-title">Tap orb to speak</p>
-          <p id="widgetReply" class="widget-reply">Ready. Say "status update", "assign task ...", or "set timer 5 minutes".</p>
-        </div>
-      </div>
+  <!-- Background hint visible in Floating Widget / Mini Orb modes -->
+  <div id="desktopPreview" class="hidden">
+    <div class="text-center max-w-md opacity-80 pointer-events-auto">
+      <div class="font-mono-tech text-xs tracking-[0.28em] uppercase accent-text mb-2">Widget Preview Mode</div>
+      <p class="text-sm muted-text mb-4">
+        Drag your J.A.R.V.I.S. widget anywhere on the screen. It stays light, accessible, and ready for voice or quick commands.
+      </p>
+      <button id="previewRestoreBtn" class="accent-btn px-4 py-2 rounded-full text-xs font-medium tracking-wider uppercase">
+        Open Full HUD
+      </button>
+    </div>
+  </div>
 
-      <div id="widgetTimerBanner" class="timer-banner hidden" style="margin-bottom: 0; padding: 8px 12px;">
+  <!-- FULL EXPANDED HUD MODE -->
+  <div id="fullHud" class="relative z-20 min-h-screen flex flex-col max-w-7xl mx-auto px-3 sm:px-6 py-4 gap-4">
+    <!-- Top Header Bar -->
+    <header class="glass-panel rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="relative flex items-center justify-center w-9 h-9 rounded-xl glass-card">
+          <span class="pulse-dot"></span>
+        </div>
         <div>
-          <div id="widgetTimerReadout" class="timer-readout" style="font-size: 16px;">00:00</div>
-          <div id="widgetTimerLabel" class="timer-meta">Timer</div>
-        </div>
-        <button type="button" id="widgetCancelTimerBtn" class="text-link-btn">Cancel</button>
-      </div>
-
-      <div class="widget-pills">
-        <button type="button" class="widget-pill-btn" data-quick-cmd="status update">Status</button>
-        <button type="button" class="widget-pill-btn" data-quick-cmd="morning briefing">Briefing</button>
-        <button type="button" id="widgetOpenAssignBtn" class="widget-pill-btn">Assign</button>
-      </div>
-
-      <form id="widgetCommandForm" class="widget-form">
-        <label for="widgetCommandInput" class="sr-only">Type command</label>
-        <input id="widgetCommandInput" class="command-input" type="text" placeholder="Type command..." />
-        <button type="submit" class="send-btn" aria-label="Send command">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="22" y1="2" x2="11" y2="13"/>
-            <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-          </svg>
-        </button>
-      </form>
-    </section>
-
-    <!-- Full App Header -->
-    <header class="app-header">
-      <div class="brand">
-        <svg id="brandDial" class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
-          <circle cx="18" cy="18" r="15" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="14 8" opacity="0.55" class="spin-ring" />
-          <circle cx="18" cy="18" r="9.5" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="10 6 4 6" />
-          <circle cx="18" cy="18" r="3.4" fill="var(--accent)" />
-        </svg>
-        <div class="brand-copy">
-          <h1 class="brand-title">JARVIS</h1>
-          <span id="headerSubtitle" class="brand-subtitle">Voice ready · Local prototype</span>
+          <div class="flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-semibold tracking-[0.2em] uppercase accent-text leading-none">
+              J.A.R.V.I.S.
+            </h1>
+            <span id="statusBadge" class="font-mono-tech text-[10px] px-2 py-0.5 rounded-full uppercase tracking-widest glass-card accent-text">
+              Standby
+            </span>
+          </div>
+          <div id="liveDateLine" class="font-mono-tech text-[11px] muted-text mt-1">Initializing clock…</div>
         </div>
       </div>
 
-      <div class="header-actions">
-        <button type="button" id="installHeaderBtn" class="install-chip hidden" aria-label="Install app">Install</button>
-        <button type="button" id="ttsToggleBtn" class="icon-btn is-on" aria-label="Toggle voice replies" title="Voice replies On/Off">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
-          </svg>
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <div class="font-mono-tech text-sm sm:text-base font-semibold tracking-wider px-2.5 py-1 rounded-lg glass-card accent-text" id="liveClock">
+          00:00:00
+        </div>
+
+        <button id="voiceToggleBtn" title="Toggle voice speech" class="accent-btn h-8 px-2.5 rounded-lg text-xs flex items-center gap-1.5">
+          <span id="voiceToggleIcon">🔊</span>
+          <span class="hidden sm:inline">Voice</span>
         </button>
-        <button type="button" id="enterWidgetBtn" class="icon-btn" aria-label="Open compact widget mode" title="Widget mode">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="8" height="8" rx="1.5"/>
-            <rect x="13" y="3" width="8" height="5" rx="1.5"/>
-            <rect x="13" y="10" width="8" height="11" rx="1.5"/>
-            <rect x="3" y="13" width="8" height="8" rx="1.5"/>
-          </svg>
+
+        <button id="sfxToggleBtn" title="Toggle HUD sound effects" class="accent-btn h-8 px-2.5 rounded-lg text-xs flex items-center gap-1.5">
+          <span id="sfxToggleIcon">♪</span>
+          <span class="hidden md:inline">SFX</span>
         </button>
-        <button type="button" id="themeToggleBtn" class="icon-btn" aria-label="Toggle theme" title="Toggle theme">
-          <svg id="themeIconSun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden">
-            <circle cx="12" cy="12" r="4"/>
-            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
-          </svg>
-          <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
-          </svg>
+
+        <button id="toWidgetBtn" title="Switch to Floating Widget mode" class="accent-btn h-8 px-2.5 rounded-lg text-xs flex items-center gap-1.5">
+          <span>⧉</span>
+          <span class="hidden sm:inline">Widget</span>
+        </button>
+
+        <button id="toOrbBtn" title="Minimize to Mini Orb dock" class="accent-btn h-8 px-2.5 rounded-lg text-xs flex items-center gap-1.5">
+          <span>◉</span>
+          <span class="hidden md:inline">Orb</span>
+        </button>
+
+        <button id="embedModalBtn" title="Get widget embed code & launcher" class="accent-btn h-8 px-2.5 rounded-lg text-xs flex items-center gap-1.5">
+          <span>&lt;/&gt;</span>
+          <span class="hidden lg:inline">Embed</span>
+        </button>
+
+        <button id="settingsBtn" title="HUD Protocol & optional AI key" class="accent-btn h-8 px-2.5 rounded-lg text-xs flex items-center gap-1.5">
+          <span>⚙</span>
         </button>
       </div>
     </header>
 
-    <main class="app-main">
-      <!-- Tab 1: JARVIS Interactive Voice Console -->
-      <section id="viewJarvis" class="view active" aria-label="JARVIS voice console">
-        <div class="orb-stage">
-          <button type="button" id="mainOrbBtn" class="voice-orb" aria-label="Tap to speak a command to JARVIS">
-            <svg viewBox="0 0 140 140" aria-hidden="true">
-              <circle cx="70" cy="70" r="64" fill="var(--accent-dim)" class="orb-halo" />
-              <circle cx="70" cy="70" r="54" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-dasharray="36 14 10 14" class="orb-outer" />
-              <circle cx="70" cy="70" r="40" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-dasharray="18 12" opacity="0.68" class="orb-inner" />
-              <circle cx="70" cy="70" r="17" fill="var(--accent)" class="orb-core" />
-              <circle cx="70" cy="70" r="6.5" fill="var(--accent-ink)" opacity="0.82" />
-            </svg>
+    <!-- Main 3-Column Responsive Workspace -->
+    <main class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      <!-- LEFT: Arc Reactor Core & Quick Telemetry -->
+      <section class="lg:col-span-4 glass-panel hud-corners rounded-2xl p-4 flex flex-col justify-between gap-4">
+        <div class="flex items-center justify-between">
+          <span class="font-mono-tech text-[11px] uppercase tracking-[0.2em] muted-text">Arc Core Interface</span>
+          <span id="protocolLabel" class="font-mono-tech text-[10px] uppercase tracking-widest accent-text">Cobalt MK-VII</span>
+        </div>
+
+        <div class="flex flex-col items-center justify-center my-1">
+          <button id="coreButton" class="relative rounded-full focus:outline-none group" title="Click to activate voice command">
+            <canvas id="arcCanvas" width="260" height="260" class="w-[210px] h-[210px] sm:w-[240px] sm:h-[240px]"></canvas>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span id="coreStateText" class="font-mono-tech text-xs tracking-[0.24em] uppercase text-white font-semibold" style="text-shadow: 0 0 10px rgba(var(--accent-rgb), 0.9), 0 1px 4px rgba(0,0,0,0.9);">
+                READY
+              </span>
+              <span id="coreSubText" class="font-mono-tech text-[9px] text-cyan-100/85 mt-1 tracking-wider" style="text-shadow: 0 1px 4px rgba(0,0,0,0.95);">
+                TAP TO SPEAK
+              </span>
+            </div>
           </button>
-          <h2 id="orbStateLabel" class="orb-state-label">Tap orb to speak</h2>
-          <p id="orbHint" class="orb-hint">Try “assign task review Drive notes, high priority” or “status update”</p>
         </div>
 
-        <div id="timerBanner" class="timer-banner hidden">
-          <div>
-            <div id="timerReadout" class="timer-readout">00:00</div>
-            <div id="timerLabel" class="timer-meta">Countdown timer</div>
+        <!-- Timer Readout Card -->
+        <div class="glass-card rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="font-mono-tech text-[10px] uppercase tracking-[0.18em] muted-text">Active Timer</span>
+            <div class="flex items-center gap-1">
+              <button data-timer="300" class="quick-timer text-[10px] font-mono-tech px-2 py-0.5 rounded chip">5m</button>
+              <button data-timer="900" class="quick-timer text-[10px] font-mono-tech px-2 py-0.5 rounded chip">15m</button>
+              <button data-timer="1500" class="quick-timer text-[10px] font-mono-tech px-2 py-0.5 rounded chip">25m</button>
+            </div>
           </div>
-          <button type="button" id="cancelTimerBtn" class="text-link-btn">Cancel</button>
+          <div class="flex items-center justify-between">
+            <div id="timerDisplay" class="font-mono-tech text-2xl font-semibold tracking-wider accent-text">00:00</div>
+            <div class="flex items-center gap-1.5">
+              <button id="timerToggleBtn" class="accent-btn text-xs px-2.5 py-1 rounded-lg">Start 5m</button>
+              <button id="timerResetBtn" class="chip text-xs px-2.5 py-1 rounded-lg">Reset</button>
+            </div>
+          </div>
         </div>
 
-        <div class="chip-row" aria-label="Quick voice commands">
-          <button type="button" class="preset-chip" data-quick-cmd="status update">Status update</button>
-          <button type="button" class="preset-chip" data-quick-cmd="morning briefing">Morning briefing</button>
-          <button type="button" class="preset-chip" data-quick-cmd="list active tasks">List active</button>
-          <button type="button" class="preset-chip" data-quick-cmd="set timer 5 minutes">5 min timer</button>
-          <button type="button" class="preset-chip" data-quick-cmd="help">Commands</button>
+        <!-- Telemetry Mini Grid -->
+        <div class="grid grid-cols-3 gap-2 font-mono-tech text-[10px]">
+          <div class="glass-card rounded-xl p-2.5">
+            <div class="muted-text uppercase tracking-wider">Power</div>
+            <div id="telemetryBattery" class="accent-text font-semibold text-xs mt-1">AC / N/A</div>
+          </div>
+          <div class="glass-card rounded-xl p-2.5">
+            <div class="muted-text uppercase tracking-wider">Tasks</div>
+            <div id="telemetryTasks" class="accent-text font-semibold text-xs mt-1">0 Open</div>
+          </div>
+          <div class="glass-card rounded-xl p-2.5">
+            <div class="muted-text uppercase tracking-wider">Engine</div>
+            <div id="telemetryEngine" class="accent-text font-semibold text-xs mt-1">Local</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- CENTER: Command Stream & Voice/Text Input -->
+      <section class="lg:col-span-5 glass-panel rounded-2xl p-4 flex flex-col gap-3 min-h-[420px] max-h-[78vh] lg:max-h-[calc(100vh-120px)]">
+        <div class="flex items-center justify-between border-b border-white/10 pb-2.5">
+          <div class="flex items-center gap-2">
+            <span class="pulse-dot"></span>
+            <span class="font-mono-tech text-[11px] uppercase tracking-[0.2em] accent-text">Command Terminal</span>
+          </div>
+          <button id="clearLogBtn" class="text-[11px] muted-text hover:text-white transition font-mono-tech uppercase tracking-wider">
+            Clear
+          </button>
         </div>
 
-        <form id="commandForm" class="command-form">
-          <label for="commandInput" class="sr-only">Enter a command for JARVIS</label>
-          <input id="commandInput" class="command-input" type="text" placeholder="Type or say a command..." autocomplete="off" />
-          <button type="submit" class="send-btn" aria-label="Run command">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="22" y1="2" x2="11" y2="13"/>
-              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-            </svg>
+        <!-- Chat Log -->
+        <div id="chatLog" class="flex-1 overflow-y-auto hud-scroll pr-1 space-y-3 text-sm"></div>
+
+        <!-- Quick Command Chips -->
+        <div class="flex flex-wrap gap-1.5 pt-1">
+          <button data-cmd="briefing" class="quick-cmd chip text-[11px] px-2.5 py-1 rounded-full">Daily briefing</button>
+          <button data-cmd="run diagnostics" class="quick-cmd chip text-[11px] px-2.5 py-1 rounded-full">Diagnostics</button>
+          <button data-cmd="set timer 25 minutes" class="quick-cmd chip text-[11px] px-2.5 py-1 rounded-full">Focus 25m</button>
+          <button data-cmd="convert 100 km to miles" class="quick-cmd chip text-[11px] px-2.5 py-1 rounded-full">100 km → mi</button>
+          <button data-cmd="protocol amber" class="quick-cmd chip text-[11px] px-2.5 py-1 rounded-full">Mark III Amber</button>
+          <button data-cmd="help" class="quick-cmd chip text-[11px] px-2.5 py-1 rounded-full">Commands</button>
+        </div>
+
+        <!-- Command Input Bar -->
+        <form id="cmdForm" class="flex items-center gap-2 pt-1">
+          <button type="button" id="micBtn" title="Speak command" class="accent-btn w-11 h-11 rounded-xl flex items-center justify-center shrink-0 text-base">
+            🎤
+          </button>
+          <input
+            id="cmdInput"
+            type="text"
+            autocomplete="off"
+            placeholder="Ask J.A.R.V.I.S. — e.g. 'add task...' or '125 * 48'"
+            class="flex-1 min-w-0 h-11 px-3.5 rounded-xl glass-card text-sm focus:outline-none focus:ring-1 focus:ring-[var(--accent)] placeholder:text-slate-400/70"
+          />
+          <button type="submit" class="accent-solid h-11 px-4 rounded-xl text-xs uppercase tracking-widest shrink-0">
+            Run
           </button>
         </form>
-
-        <div id="feedList" class="feed-list" aria-live="polite"></div>
       </section>
 
-      <!-- Tab 2: Tasks -->
-      <section id="viewTasks" class="view" aria-label="Task queue">
-        <div class="summary-strip">
-          <div class="summary-stats">
-            <span><strong id="statActive">0</strong> active</span>
-            <span><strong id="statDone">0</strong> done</span>
+      <!-- RIGHT: Tasks & Notes Widget Deck -->
+      <section class="lg:col-span-3 glass-panel rounded-2xl p-4 flex flex-col gap-3 min-h-[340px] max-h-[78vh] lg:max-h-[calc(100vh-120px)]">
+        <div class="flex items-center gap-1 p-1 rounded-xl glass-card">
+          <button data-tab="tasks" class="deck-tab flex-1 text-xs font-medium py-1.5 rounded-lg transition accent-btn">Tasks</button>
+          <button data-tab="notes" class="deck-tab flex-1 text-xs font-medium py-1.5 rounded-lg transition muted-text hover:text-white">Notes</button>
+          <button data-tab="themes" class="deck-tab flex-1 text-xs font-medium py-1.5 rounded-lg transition muted-text hover:text-white">HUD</button>
+        </div>
+
+        <!-- Tasks Panel -->
+        <div id="tab-tasks" class="deck-panel flex-1 flex flex-col gap-2.5 min-h-0">
+          <form id="taskForm" class="space-y-1.5">
+            <div class="flex gap-1.5">
+              <input id="taskInput" type="text" placeholder="Add task…" class="flex-1 min-w-0 px-3 py-2 rounded-xl glass-card text-xs focus:outline-none focus:ring-1 focus:ring-[var(--accent)]" />
+              <button type="submit" class="accent-btn px-3 py-2 rounded-xl text-xs font-semibold">+</button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <select id="taskPriority" class="flex-1 px-2 py-1 rounded-lg glass-card text-[10px] font-mono-tech bg-[#071222] focus:outline-none">
+                <option value="normal">Priority: Normal</option>
+                <option value="high">Priority: High</option>
+                <option value="low">Priority: Low</option>
+              </select>
+              <input id="taskDue" type="text" placeholder="Due (e.g. Today 5pm)" class="flex-1 min-w-0 px-2 py-1 rounded-lg glass-card text-[10px] font-mono-tech focus:outline-none" />
+            </div>
+          </form>
+          <div id="taskList" class="flex-1 overflow-y-auto hud-scroll space-y-1.5 pr-0.5 text-xs"></div>
+          <div class="flex items-center justify-between pt-1 border-t border-white/10 text-[10px] font-mono-tech muted-text">
+            <span id="taskCountLabel">0 tasks</span>
+            <button id="clearDoneTasksBtn" class="hover:text-white transition">Clear done</button>
           </div>
-          <button type="button" id="quickStatusCheckBtn" class="text-link-btn">Ask for update</button>
         </div>
 
-        <div class="search-wrap">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="8"/>
-            <path d="m21 21-4.3-4.3"/>
-          </svg>
-          <label for="searchInput" class="sr-only">Search tasks</label>
-          <input id="searchInput" class="search-input" type="search" placeholder="Search tasks or notes..." />
+        <!-- Notes Panel -->
+        <div id="tab-notes" class="deck-panel hidden flex-1 flex flex-col gap-2.5 min-h-0">
+          <form id="noteForm" class="flex gap-1.5">
+            <input id="noteInput" type="text" placeholder="Quick note…" class="flex-1 min-w-0 px-3 py-2 rounded-xl glass-card text-xs focus:outline-none focus:ring-1 focus:ring-[var(--accent)]" />
+            <button type="submit" class="accent-btn px-3 py-2 rounded-xl text-xs font-semibold">+</button>
+          </form>
+          <div id="noteList" class="flex-1 overflow-y-auto hud-scroll space-y-2 pr-0.5 text-xs"></div>
         </div>
 
-        <div class="filter-row" role="tablist" aria-label="Filter tasks by status">
-          <button type="button" class="filter-pill active" data-filter="all">All</button>
-          <button type="button" class="filter-pill" data-filter="assigned">Assigned</button>
-          <button type="button" class="filter-pill" data-filter="progress">In Progress</button>
-          <button type="button" class="filter-pill" data-filter="done">Done</button>
-        </div>
-
-        <div id="taskList" class="task-list"></div>
-      </section>
-
-      <!-- Tab 3: Assign Task -->
-      <section id="viewAssign" class="view" aria-label="Assign new task">
-        <div class="section-head">
-          <h2 class="section-title">Assign a task</h2>
-          <p class="section-desc">Save it locally and copy a formatted command to paste in Antigravity chat.</p>
-        </div>
-
-        <div class="mode-grid" role="tablist" aria-label="Task mode">
-          <button type="button" class="mode-btn active" data-mode="execute">Do Now</button>
-          <button type="button" class="mode-btn" data-mode="plan">Plan</button>
-          <button type="button" class="mode-btn" data-mode="schedule">Schedule</button>
-          <button type="button" class="mode-btn" data-mode="research">Research</button>
-        </div>
-
-        <div class="chip-row" aria-label="Task presets">
-          <button type="button" class="preset-chip" data-preset-mode="execute" data-preset-text="Summarize my recent Google Drive files and list key deadlines">Drive summary</button>
-          <button type="button" class="preset-chip" data-preset-mode="schedule" data-preset-text="Give me a concise morning briefing with today's priorities">Morning briefing</button>
-          <button type="button" class="preset-chip" data-preset-mode="plan" data-preset-text="Plan a clean step-by-step workflow for my next project">Project plan</button>
-          <button type="button" class="preset-chip" data-preset-mode="research" data-preset-text="Research the best options and summarize pros and cons in a table">Compare options</button>
-        </div>
-
-        <div class="field">
-          <div class="field-label">
-            <label for="taskInput">Task details</label>
-            <button type="button" id="voiceDictateBtn" class="voice-inline" aria-label="Dictate task details">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-                <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-                <line x1="12" x2="12" y1="19" y2="22"/>
-              </svg>
-              <span id="voiceDictateLabel">Dictate</span>
+        <!-- Themes / Protocols Panel -->
+        <div id="tab-themes" class="deck-panel hidden flex-1 flex flex-col gap-2.5">
+          <div class="font-mono-tech text-[10px] uppercase tracking-widest muted-text">HUD Armor Protocol</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button data-theme-set="cobalt" class="theme-card glass-card rounded-xl p-2.5 text-left hover:border-cyan-400 transition">
+              <div class="w-4 h-4 rounded-full bg-[#00d4ff] mb-1.5 shadow-[0_0_10px_#00d4ff]"></div>
+              <div class="text-xs font-semibold">Cobalt</div>
+              <div class="text-[10px] muted-text">MK-VII Default</div>
+            </button>
+            <button data-theme-set="amber" class="theme-card glass-card rounded-xl p-2.5 text-left hover:border-amber-400 transition">
+              <div class="w-4 h-4 rounded-full bg-[#ffaa00] mb-1.5 shadow-[0_0_10px_#ffaa00]"></div>
+              <div class="text-xs font-semibold">Amber</div>
+              <div class="text-[10px] muted-text">Mark III Gold</div>
+            </button>
+            <button data-theme-set="crimson" class="theme-card glass-card rounded-xl p-2.5 text-left hover:border-rose-400 transition">
+              <div class="w-4 h-4 rounded-full bg-[#ff3b5c] mb-1.5 shadow-[0_0_10px_#ff3b5c]"></div>
+              <div class="text-xs font-semibold">Crimson</div>
+              <div class="text-[10px] muted-text">Hulkbuster</div>
+            </button>
+            <button data-theme-set="stealth" class="theme-card glass-card rounded-xl p-2.5 text-left hover:border-emerald-400 transition">
+              <div class="w-4 h-4 rounded-full bg-[#10e5a0] mb-1.5 shadow-[0_0_10px_#10e5a0]"></div>
+              <div class="text-xs font-semibold">Stealth</div>
+              <div class="text-[10px] muted-text">Recon Green</div>
             </button>
           </div>
-          <textarea id="taskInput" class="text-area" placeholder="Describe what you need done..."></textarea>
-        </div>
 
-        <div id="scheduleField" class="field hidden">
-          <label class="field-label" for="scheduleInput">Schedule</label>
-          <input id="scheduleInput" class="text-input" type="text" value="Every weekday at 9:00 AM" />
-        </div>
-
-        <div class="field">
-          <span class="field-label">Priority</span>
-          <div class="priority-group">
-            <button type="button" class="priority-btn active" data-priority="Normal">Normal</button>
-            <button type="button" class="priority-btn" data-priority="High">High</button>
-            <button type="button" class="priority-btn" data-priority="Deep">Deep dive</button>
+          <div class="mt-2 pt-2.5 border-t border-white/10 space-y-2">
+            <div class="font-mono-tech text-[10px] uppercase tracking-widest muted-text">Quick Launch</div>
+            <button id="popupLaunchBtn" class="w-full accent-btn rounded-xl py-2 px-3 text-xs font-medium flex items-center justify-center gap-2">
+              <span>↗</span> Launch as Floating Popup
+            </button>
+            <p class="text-[10px] muted-text leading-relaxed">
+              Tip: Press <span class="font-mono-tech accent-text">Ctrl+Space</span> (or <span class="font-mono-tech accent-text">Alt+J</span>) anywhere in the app to focus the command bar.
+            </p>
           </div>
-        </div>
-
-        <div class="action-stack">
-          <button type="button" id="saveAndCopyBtn" class="btn-primary">Save &amp; Copy Command</button>
-          <button type="button" id="saveOnlyBtn" class="btn-secondary">Save to Queue Only</button>
-        </div>
-
-        <div id="assignPromptBox" class="prompt-box hidden">
-          <div class="prompt-head">
-            <span>Ready to paste in chat</span>
-            <button type="button" id="copyAgainBtn" class="text-link-btn">Copy again</button>
-          </div>
-          <pre id="assignPromptCode" class="prompt-code"></pre>
-        </div>
-      </section>
-
-      <!-- Tab 4: Updates, Install & Widget Guide -->
-      <section id="viewUpdates" class="view" aria-label="Updates, install, and widget guide">
-        <div class="section-head">
-          <h2 class="section-title">Updates &amp; setup</h2>
-          <p class="section-desc">Sync check-ins, widget tips, voice settings, and backups.</p>
-        </div>
-
-        <div class="notice-bar">
-          <strong>How voice &amp; sync work:</strong> Voice commands run locally in your browser with spoken replies. Tasks stay on this device — to run anything in Antigravity, tap a copied prompt and paste it into chat.
-        </div>
-
-        <div class="panel">
-          <h3 class="panel-title">Ask for task updates</h3>
-          <p class="panel-copy">Bundles all active tasks into one prompt to paste into chat for progress updates.</p>
-          <button type="button" id="generateUpdatePromptBtn" class="btn-primary">Copy Status Check-In Prompt</button>
-          <div id="updatePromptBox" class="prompt-box hidden">
-            <div class="prompt-head">
-              <span>Status check-in prompt</span>
-              <button type="button" id="copyUpdatePromptAgainBtn" class="text-link-btn">Copy again</button>
-            </div>
-            <pre id="updatePromptCode" class="prompt-code"></pre>
-          </div>
-        </div>
-
-        <div class="panel">
-          <h3 class="panel-title">Voice &amp; widget options</h3>
-          <p class="panel-copy">Long-press the installed home-screen icon for instant shortcuts (<strong>Speak</strong>, <strong>Widget</strong>, <strong>Assign</strong>, <strong>Status</strong>), or open compact Widget Mode for split-screen / pop-up windows.</p>
-          <div class="btn-row">
-            <button type="button" id="openWidgetFromUpdatesBtn" class="btn-secondary">Open Widget Mode</button>
-            <button type="button" id="openInstallGuideBtn" class="btn-secondary">Install Guide</button>
-          </div>
-        </div>
-
-        <div class="panel">
-          <h3 class="panel-title">Backup &amp; restore</h3>
-          <p class="panel-copy">Export your tasks as JSON or import them on another device.</p>
-          <div class="btn-row">
-            <button type="button" id="exportBtn" class="btn-secondary">Export JSON</button>
-            <button type="button" id="importBtn" class="btn-secondary">Import JSON</button>
-          </div>
-          <input id="importFileInput" type="file" accept="application/json" class="hidden" />
-        </div>
-
-        <div class="panel">
-          <h3 class="panel-title">Recent activity</h3>
-          <div id="activityList"></div>
         </div>
       </section>
     </main>
-
-    <nav class="bottom-nav" aria-label="Main navigation">
-      <button type="button" class="nav-btn active" data-tab="viewJarvis">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
-          <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-          <line x1="12" x2="12" y1="19" y2="22"/>
-        </svg>
-        <span>JARVIS</span>
-      </button>
-      <button type="button" class="nav-btn" data-tab="viewTasks">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="3" y="4" width="18" height="16" rx="2"/>
-          <path d="m9 12 2 2 4-4"/>
-        </svg>
-        <span>Tasks</span>
-      </button>
-      <button type="button" class="nav-btn" data-tab="viewAssign">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="9"/>
-          <path d="M12 8v8M8 12h8"/>
-        </svg>
-        <span>Assign</span>
-      </button>
-      <button type="button" class="nav-btn" data-tab="viewUpdates">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 8v4l3 3"/>
-          <circle cx="12" cy="12" r="9"/>
-        </svg>
-        <span>Updates</span>
-      </button>
-    </nav>
   </div>
 
-  <!-- Task Detail Sheet -->
-  <div id="taskSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sheetTaskTitle">
-    <div class="sheet">
-      <div class="sheet-handle"></div>
-      <div class="sheet-header">
-        <h3 id="sheetTaskTitle" class="sheet-title">Task details</h3>
-        <button type="button" id="closeTaskSheetBtn" class="icon-btn" aria-label="Close details">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M18 6 6 18M6 6l12 12"/>
-          </svg>
+  <!-- COMPACT FLOATING WIDGET MODE -->
+  <div id="compactWidget" class="hidden glass-panel hud-corners rounded-2xl overflow-hidden shadow-2xl">
+    <div id="widgetDragBar" class="drag-handle px-3.5 py-2.5 flex items-center justify-between border-b border-white/10 bg-black/25">
+      <div class="flex items-center gap-2.5">
+        <canvas id="miniCanvas" width="32" height="32" class="w-7 h-7"></canvas>
+        <div>
+          <div class="text-xs font-semibold tracking-[0.18em] uppercase accent-text leading-none">J.A.R.V.I.S.</div>
+          <div id="widgetClock" class="font-mono-tech text-[10px] muted-text mt-0.5">00:00:00</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="widgetToOrbBtn" title="Shrink to orb" class="chip w-7 h-7 rounded-lg text-[11px] flex items-center justify-center">◉</button>
+        <button id="widgetExpandBtn" title="Expand full HUD" class="chip w-7 h-7 rounded-lg text-[11px] flex items-center justify-center">⤢</button>
+      </div>
+    </div>
+
+    <div class="p-3 space-y-2.5">
+      <div id="widgetLastReply" class="glass-card rounded-xl p-2.5 text-xs leading-relaxed max-h-28 overflow-y-auto hud-scroll">
+        All systems online, sir. Standing by for voice or text command.
+      </div>
+
+      <div class="flex items-center justify-between text-[10px] font-mono-tech muted-text px-0.5">
+        <span id="widgetTimerBadge">TIMER 00:00</span>
+        <span id="widgetTaskBadge">0 TASKS</span>
+      </div>
+
+      <form id="widgetCmdForm" class="flex items-center gap-1.5">
+        <button type="button" id="widgetMicBtn" title="Speak command" class="accent-btn w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-sm">
+          🎤
         </button>
+        <input
+          id="widgetCmdInput"
+          type="text"
+          autocomplete="off"
+          placeholder="Command J.A.R.V.I.S.…"
+          class="flex-1 min-w-0 h-9 px-3 rounded-xl glass-card text-xs focus:outline-none focus:ring-1 focus:ring-[var(--accent)]"
+        />
+        <button type="submit" class="accent-solid h-9 px-3 rounded-xl text-[11px] uppercase tracking-wider shrink-0">
+          Go
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MINI ORB DOCK MODE -->
+  <div id="orbDock" class="hidden drag-handle">
+    <button id="orbWakeBtn" class="relative w-16 h-16 rounded-full glass-panel flex items-center justify-center hover:scale-105 transition shadow-[0_0_28px_rgba(var(--accent-rgb),0.45)]" title="Wake J.A.R.V.I.S. Widget">
+      <canvas id="orbCanvas" width="64" height="64" class="w-14 h-14 pointer-events-none"></canvas>
+    </button>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-md p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold tracking-[0.18em] uppercase accent-text">Assistant Settings</h2>
+        <button id="closeSettingsBtn" class="chip w-7 h-7 rounded-lg text-xs">✕</button>
       </div>
-      <div class="field">
-        <label class="field-label" for="detailTitleInput">Task</label>
-        <textarea id="detailTitleInput" class="text-area" style="min-height: 74px;"></textarea>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-medium">Your Name / Callsign</label>
+        <input id="settingUserName" type="text" placeholder="e.g. Abi or Boss" class="w-full px-3 py-2 rounded-xl glass-card text-xs focus:outline-none focus:ring-1 focus:ring-[var(--accent)]" />
       </div>
-      <div class="btn-row" style="margin-bottom: 14px;">
-        <div class="field" style="margin-bottom: 0;">
-          <label class="field-label" for="detailStatusSelect">Status</label>
-          <select id="detailStatusSelect" class="select-input">
-            <option value="assigned">Assigned</option>
-            <option value="progress">In Progress</option>
-            <option value="done">Done</option>
-          </select>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-medium">Optional Gemini API Key <span class="muted-text font-normal">(stored locally only)</span></label>
+        <input id="settingApiKey" type="password" placeholder="AIza... (leave empty for local engine)" class="w-full px-3 py-2 rounded-xl glass-card text-xs font-mono-tech focus:outline-none focus:ring-1 focus:ring-[var(--accent)]" />
+        <p class="text-[11px] muted-text leading-relaxed">
+          Without a key, J.A.R.V.I.S. handles timers, tasks, notes, math, unit conversions, protocols, diagnostics, and quick search right in your browser. Add a Gemini API key to unlock open-ended AI answers.
+        </p>
+      </div>
+
+      <div class="space-y-2.5 pt-2 border-t border-white/10">
+        <div class="flex items-center justify-between">
+          <label class="block text-xs font-medium">J.A.R.V.I.S. Voice Profile</label>
+          <button type="button" id="testVoiceBtn" class="chip px-2.5 py-1 rounded-lg text-[10px] font-mono-tech uppercase tracking-wider accent-text">
+            ▶ Test Voice
+          </button>
         </div>
-        <div class="field" style="margin-bottom: 0;">
-          <label class="field-label" for="detailPrioritySelect">Priority</label>
-          <select id="detailPrioritySelect" class="select-input">
-            <option value="Normal">Normal</option>
-            <option value="High">High</option>
-            <option value="Deep">Deep dive</option>
-          </select>
+        <select id="settingVoiceName" class="w-full px-3 py-2 rounded-xl glass-card text-xs focus:outline-none focus:ring-1 focus:ring-[var(--accent)] bg-[#071222]">
+          <option value="auto">Auto (Best British Male Match)</option>
+        </select>
+        <div class="grid grid-cols-2 gap-3 text-[11px]">
+          <label class="block space-y-1">
+            <div class="flex justify-between muted-text font-mono-tech text-[10px]">
+              <span>Pitch</span><span id="pitchVal">0.88</span>
+            </div>
+            <input id="settingVoicePitch" type="range" min="0.7" max="1.2" step="0.02" value="0.88" class="w-full accent-[var(--accent)]" />
+          </label>
+          <label class="block space-y-1">
+            <div class="flex justify-between muted-text font-mono-tech text-[10px]">
+              <span>Speed</span><span id="rateVal">0.96</span>
+            </div>
+            <input id="settingVoiceRate" type="range" min="0.8" max="1.3" step="0.02" value="0.96" class="w-full accent-[var(--accent)]" />
+          </label>
         </div>
+        <p class="text-[10px] muted-text leading-relaxed">
+          Automatically picks the closest refined British English (<span class="font-mono-tech">en-GB</span>) voice installed on your device.
+        </p>
       </div>
-      <div class="field">
-        <label class="field-label" for="detailNoteInput">Update note</label>
-        <textarea id="detailNoteInput" class="text-area" style="min-height: 80px;" placeholder="Paste an update from chat or add notes..."></textarea>
-      </div>
-      <div class="action-stack">
-        <button type="button" id="saveDetailBtn" class="btn-primary">Save Changes</button>
-        <button type="button" id="copyDetailPromptBtn" class="btn-secondary">Copy Task Command</button>
-        <button type="button" id="deleteDetailBtn" class="btn-danger">Delete Task</button>
+
+      <div class="flex justify-end gap-2 pt-2 border-t border-white/10">
+        <button id="clearApiKeyBtn" class="chip px-3 py-1.5 rounded-xl text-xs">Clear Key</button>
+        <button id="saveSettingsBtn" class="accent-solid px-4 py-1.5 rounded-xl text-xs uppercase tracking-wider">Save</button>
       </div>
     </div>
   </div>
 
-  <!-- Install & Widget Guide Sheet -->
-  <div id="installSheet" class="sheet-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="installSheetTitle">
-    <div class="sheet">
-      <div class="sheet-handle"></div>
-      <div class="sheet-header">
-        <h3 id="installSheetTitle" class="sheet-title">Install &amp; use as widget</h3>
-        <button type="button" id="closeInstallSheetBtn" class="icon-btn" aria-label="Close guide">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M18 6 6 18M6 6l12 12"/>
-          </svg>
-        </button>
+  <!-- EMBED WIDGET MODAL -->
+  <div id="embedModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-panel rounded-2xl w-full max-w-lg p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-sm font-semibold tracking-[0.18em] uppercase accent-text">Use as Desktop or Web Widget</h2>
+        <button id="closeEmbedBtn" class="chip w-7 h-7 rounded-lg text-xs">✕</button>
       </div>
-      <p class="panel-copy">Phones require <strong>HTTPS</strong> to install a PWA with voice permissions and offline caching.</p>
-      <ol class="step-list">
-        <li><strong>Host the folder:</strong> Drop <code>jarvis-task-hub</code> onto Netlify Drop, GitHub Pages, or Cloudflare Pages.</li>
-        <li><strong>Android (Chrome):</strong> Open the URL → tap <strong>Install</strong> (or <strong>⋮</strong> → <strong>Install app</strong>). Long-press the home-screen icon for instant <strong>Speak</strong> / <strong>Widget</strong> shortcuts, or open in pop-up/split-screen view.</li>
-        <li><strong>iPhone (Safari):</strong> Tap <strong>Share</strong> → <strong>Add to Home Screen</strong>. Use <strong>Shortcuts</strong> app → <em>Open URLs</em> with <code>?mode=widget</code> for a one-tap Home Screen widget launcher.</li>
-      </ol>
-      <button type="button" id="triggerNativeInstallBtn" class="btn-primary hidden" style="margin-bottom: 8px;">Install Now</button>
-      <button type="button" id="doneInstallGuideBtn" class="btn-secondary">Got it</button>
+
+      <div class="space-y-2 text-xs muted-text leading-relaxed">
+        <p><strong class="text-white">Option 1 — Desktop Window:</strong> Save this HTML file locally and open it with Chrome/Edge in app mode:</p>
+        <pre class="glass-card rounded-xl p-2.5 text-[11px] font-mono-tech accent-text overflow-x-auto">chrome --app="file:///path/to/jarvis_widget.html" --window-size=400,520</pre>
+        <p><strong class="text-white">Option 2 — Embed Iframe Snippet:</strong> Drop this into any personal dashboard or Notion/Obsidian embed:</p>
+        <pre id="embedSnippet" class="glass-card rounded-xl p-2.5 text-[11px] font-mono-tech accent-text overflow-x-auto">&lt;iframe src="jarvis_widget.html" width="380" height="480" style="border:0;border-radius:16px;" allow="microphone"&gt;&lt;/iframe&gt;</pre>
+      </div>
+
+      <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-white/10">
+        <button id="downloadHtmlBtn" class="accent-btn px-4 py-1.5 rounded-xl text-xs uppercase tracking-wider">⬇ Download Widget</button>
+        <button id="copyEmbedBtn" class="accent-solid px-4 py-1.5 rounded-xl text-xs uppercase tracking-wider">Copy Snippet</button>
+      </div>
     </div>
   </div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 glass-panel px-4 py-2 rounded-full text-xs font-mono-tech accent-text shadow-lg"></div>
 
   <script src="./bridge.js"></script>
-  <script src="./app.js"></script>
+  <script>
+    // ---------- Safe Storage ----------
+    const Storage = {
+      get(key, fallback) {
+        try {
+          const raw = localStorage.getItem('jarvis_' + key);
+          return raw !== null ? JSON.parse(raw) : fallback;
+        } catch {
+          return fallback;
+        }
+      },
+      set(key, value) {
+        try {
+          localStorage.setItem('jarvis_' + key, JSON.stringify(value));
+        } catch {}
+      }
+    };
+
+    // ---------- App State ----------
+    const THEMES = {
+      cobalt: { label: 'Cobalt MK-VII', rgb: [0, 212, 255] },
+      amber: { label: 'Amber MK-III', rgb: [255, 170, 0] },
+      crimson: { label: 'Crimson HB', rgb: [255, 59, 92] },
+      stealth: { label: 'Stealth Recon', rgb: [16, 229, 160] }
+    };
+
+    const state = {
+      mode: 'full', // full | widget | orb
+      theme: Storage.get('theme', 'cobalt'),
+      voiceEnabled: Storage.get('voiceEnabled', true),
+      voiceName: Storage.get('voiceName', 'auto'),
+      voicePitch: Storage.get('voicePitch', 0.88),
+      voiceRate: Storage.get('voiceRate', 0.96),
+      sfxEnabled: Storage.get('sfxEnabled', true),
+      userName: Storage.get('userName', 'sir'),
+      apiKey: Storage.get('apiKey', ''),
+      aiState: 'standby', // standby | listening | processing | speaking
+      tasks: Storage.get('tasks', [
+        { id: 1, text: 'Test voice command by tapping the Arc Core', done: false },
+        { id: 2, text: 'Try switching to Floating Widget mode', done: false }
+      ]),
+      notes: Storage.get('notes', [
+        { id: 1, text: 'Say "protocol amber" or "set timer 5 minutes".', ts: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }
+      ]),
+      messages: [],
+      timerRemaining: 0,
+      timerRunning: false,
+      timerInterval: null,
+      lastReply: 'All systems online. Standing by for voice or text command.',
+      batteryText: 'AC / N/A'
+    };
+
+    // ---------- Audio SFX (Web Audio API) ----------
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.09, type = 'sine', volume = 0.05, delay = 0) {
+      if (!state.sfxEnabled) return;
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + delay + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + duration + 0.02);
+      } catch {}
+    }
+
+    function sfxActivate() { playTone(520, 0.08, 'sine', 0.05); playTone(780, 0.11, 'sine', 0.045, 0.06); }
+    function sfxReply() { playTone(660, 0.07, 'triangle', 0.035); playTone(880, 0.09, 'sine', 0.03, 0.05); }
+    function sfxAlert() {
+      playTone(880, 0.18, 'triangle', 0.08, 0);
+      playTone(1100, 0.18, 'triangle', 0.08, 0.22);
+      playTone(880, 0.24, 'triangle', 0.08, 0.44);
+    }
+
+    // ---------- Toast ----------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    // ---------- Speech Synthesis (JARVIS British Male Voice Picker) ----------
+    let availableVoices = [];
+
+    function pickJarvisVoice(voices) {
+      if (!voices || !voices.length) return null;
+      if (state.voiceName && state.voiceName !== 'auto') {
+        const chosen = voices.find((v) => v.name === state.voiceName);
+        if (chosen) return chosen;
+      }
+      const preferredNames = [
+        'google uk english male',
+        'daniel',
+        'oliver',
+        'arthur',
+        'george',
+        'microsoft ryan',
+        'microsoft george',
+        'microsoft libby',
+        'alan',
+        'brian',
+        'gordon'
+      ];
+      for (const name of preferredNames) {
+        const found = voices.find((v) => v.name.toLowerCase().includes(name));
+        if (found) return found;
+      }
+      const gb = voices.find((v) => /^en[-_]gb/i.test(v.lang));
+      if (gb) return gb;
+      const en = voices.find((v) => /^en/i.test(v.lang));
+      return en || voices[0];
+    }
+
+    function populateVoiceSelect() {
+      const sel = document.getElementById('settingVoiceName');
+      if (!sel || !('speechSynthesis' in window)) return;
+      availableVoices = window.speechSynthesis.getVoices() || [];
+      const current = state.voiceName || 'auto';
+      const autoMatch = pickJarvisVoice(availableVoices);
+      sel.innerHTML = '';
+      const autoOpt = document.createElement('option');
+      autoOpt.value = 'auto';
+      autoOpt.textContent = autoMatch
+        ? `Auto (${autoMatch.name} • ${autoMatch.lang})`
+        : 'Auto (Best British Male Match)';
+      sel.appendChild(autoOpt);
+
+      availableVoices
+        .slice()
+        .sort((a, b) => {
+          const aGb = /^en[-_]gb/i.test(a.lang) ? 0 : /^en/i.test(a.lang) ? 1 : 2;
+          const bGb = /^en[-_]gb/i.test(b.lang) ? 0 : /^en/i.test(b.lang) ? 1 : 2;
+          return aGb - bGb || a.name.localeCompare(b.name);
+        })
+        .forEach((v) => {
+          const opt = document.createElement('option');
+          opt.value = v.name;
+          opt.textContent = `${v.name} (${v.lang})`;
+          sel.appendChild(opt);
+        });
+      sel.value = current;
+      if (sel.value !== current) sel.value = 'auto';
+    }
+
+    if ('speechSynthesis' in window) {
+      populateVoiceSelect();
+      window.speechSynthesis.onvoiceschanged = populateVoiceSelect;
+    }
+
+    function sfxCommsOpen() {
+      playTone(1040, 0.045, 'sine', 0.025, 0);
+      playTone(1380, 0.055, 'sine', 0.02, 0.04);
+    }
+
+    function speak(text, forceSpeak = false) {
+      if ((!state.voiceEnabled && !forceSpeak) || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        if (!availableVoices.length) availableVoices = window.speechSynthesis.getVoices() || [];
+        const clean = text.replace(/[*_`#]/g, '').replace(/[•→]/g, ', ').slice(0, 360);
+        const utter = new SpeechSynthesisUtterance(clean);
+        const selected = pickJarvisVoice(availableVoices);
+        if (selected) {
+          utter.voice = selected;
+          utter.lang = selected.lang;
+        } else {
+          utter.lang = 'en-GB';
+        }
+        utter.rate = parseFloat(state.voiceRate) || 0.96;
+        utter.pitch = parseFloat(state.voicePitch) || 0.88;
+        sfxCommsOpen();
+        utter.onstart = () => setAiState('speaking');
+        utter.onend = () => setAiState('standby');
+        utter.onerror = () => setAiState('standby');
+        window.speechSynthesis.speak(utter);
+      } catch {}
+    }
+
+    // ---------- Speech Recognition (with live transcript & diagnostics) ----------
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+    let recognition = null;
+    let isListening = false;
+    let finalTranscript = '';
+
+    function stopListeningUi() {
+      isListening = false;
+      document.getElementById('micBtn').classList.remove('listening-ring');
+      document.getElementById('widgetMicBtn').classList.remove('listening-ring');
+      if (state.aiState === 'listening') setAiState('standby');
+    }
+
+    function explainMicError(code) {
+      const reasons = {
+        'not-allowed': 'Microphone permission was blocked by this browser or preview frame. Click "Download Widget" in </> Embed and open the file directly in Chrome or Edge to enable full voice control.',
+        'service-not-allowed': 'Speech recognition service is blocked in this embedded preview. Open the downloaded HTML file directly in Chrome or Edge to use the mic.',
+        'audio-capture': 'No working microphone was detected. Check that your mic is plugged in and selected as the system default.',
+        'network': 'Speech recognition requires an active internet connection in Chrome/Edge.',
+        'no-speech': 'I did not hear any speech. Tap the mic and speak clearly.'
+      };
+      return reasons[code] || `Voice input stopped (${code || 'unknown error'}). Try typing your command, or open the downloaded HTML file in Chrome/Edge.`;
+    }
+
+    function toggleVoiceInput() {
+      sfxActivate();
+      if (!SpeechRec) {
+        const msg = 'Live voice input requires Chrome or Edge opened directly (embedded preview windows often disable the Speech API). Click </> Embed → Download Widget, then open it in Chrome/Edge.';
+        addMessage('jarvis', msg);
+        showToast('Mic unsupported in this view');
+        return;
+      }
+      if (isListening && recognition) {
+        recognition.stop();
+        return;
+      }
+      finalTranscript = '';
+      const activeInput = state.mode === 'widget'
+        ? document.getElementById('widgetCmdInput')
+        : document.getElementById('cmdInput');
+
+      try {
+        // Cancel any active TTS so the mic doesn't hear JARVIS speaking
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+        recognition = new SpeechRec();
+        recognition.lang = 'en-IN';
+        recognition.interimResults = true;
+        recognition.continuous = false;
+        recognition.maxAlternatives = 1;
+
+        recognition.onstart = () => {
+          isListening = true;
+          setAiState('listening');
+          document.getElementById('micBtn').classList.add('listening-ring');
+          document.getElementById('widgetMicBtn').classList.add('listening-ring');
+          showToast('Listening… speak now');
+        };
+
+        recognition.onresult = (event) => {
+          let interim = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) {
+            const part = event.results[i][0].transcript;
+            if (event.results[i].isFinal) finalTranscript += part;
+            else interim += part;
+          }
+          if (activeInput) activeInput.value = (finalTranscript + interim).trim();
+        };
+
+        recognition.onerror = (event) => {
+          stopListeningUi();
+          const errCode = event.error || 'blocked';
+          showToast(`Mic error: ${errCode}`);
+          if (errCode !== 'aborted') {
+            addMessage('jarvis', explainMicError(errCode));
+          }
+        };
+
+        recognition.onend = () => {
+          stopListeningUi();
+          const heard = finalTranscript.trim() || (activeInput ? activeInput.value.trim() : '');
+          if (heard) {
+            if (activeInput) activeInput.value = '';
+            handleCommand(heard);
+          }
+        };
+
+        recognition.start();
+      } catch (err) {
+        stopListeningUi();
+        addMessage('jarvis', explainMicError(err && err.name === 'NotAllowedError' ? 'not-allowed' : 'service-not-allowed'));
+        showToast('Could not start microphone');
+      }
+    }
+
+    // ---------- AI State ----------
+    function setAiState(next) {
+      state.aiState = next;
+      const badge = document.getElementById('statusBadge');
+      const coreText = document.getElementById('coreStateText');
+      const coreSub = document.getElementById('coreSubText');
+      const map = {
+        standby: ['Standby', 'READY', 'TAP TO SPEAK'],
+        listening: ['Listening', 'LISTEN', 'SPEAK NOW'],
+        processing: ['Processing', 'THINKING', 'ANALYZING'],
+        speaking: ['Speaking', 'ACTIVE', 'AUDIO OUT']
+      };
+      const [b, c, s] = map[next] || map.standby;
+      badge.textContent = b;
+      coreText.textContent = c;
+      coreSub.textContent = s;
+    }
+
+    // ---------- Arc Reactor Canvas Renderer ----------
+    let rotA = 0;
+    let rotB = 0;
+    let pulsePhase = 0;
+
+    function drawReactor(ctx, size, detailed) {
+      const cx = size / 2;
+      const cy = size / 2;
+      const rBase = size * 0.44;
+      const [cr, cg, cb] = (THEMES[state.theme] || THEMES.cobalt).rgb;
+      const speedMult = state.aiState === 'listening' ? 2.4 : state.aiState === 'processing' ? 3.2 : state.aiState === 'speaking' ? 1.9 : 1;
+      const pulse = 0.5 + 0.5 * Math.sin(pulsePhase * (state.aiState === 'standby' ? 1 : 2.6));
+
+      ctx.clearRect(0, 0, size, size);
+
+      // Ambient glow
+      const glow = ctx.createRadialGradient(cx, cy, rBase * 0.08, cx, cy, rBase * 1.15);
+      glow.addColorStop(0, `rgba(${cr},${cg},${cb},${0.22 + pulse * 0.14})`);
+      glow.addColorStop(0.55, `rgba(${cr},${cg},${cb},${0.06 + pulse * 0.05})`);
+      glow.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rBase * 1.15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Outer segmented ring
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotA * speedMult);
+      ctx.strokeStyle = `rgba(${cr},${cg},${cb},0.55)`;
+      ctx.lineWidth = detailed ? 2.2 : 1.8;
+      const segs = detailed ? 12 : 6;
+      for (let i = 0; i < segs; i++) {
+        const start = (i * Math.PI * 2) / segs + 0.08;
+        const end = ((i + 1) * Math.PI * 2) / segs - 0.12;
+        ctx.beginPath();
+        ctx.arc(0, 0, rBase, start, end);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Middle counter-rotating dashed ring
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(-rotB * speedMult);
+      ctx.strokeStyle = `rgba(${cr},${cg},${cb},0.8)`;
+      ctx.lineWidth = detailed ? 3 : 2;
+      ctx.setLineDash(detailed ? [10, 12] : [5, 6]);
+      ctx.beginPath();
+      ctx.arc(0, 0, rBase * 0.78, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Inner triangular/radial ticks for full HUD
+      if (detailed) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(rotB * 0.6);
+        const tickCount = 24;
+        for (let i = 0; i < tickCount; i++) {
+          const ang = (i * Math.PI * 2) / tickCount;
+          const inner = rBase * 0.62;
+          const outer = rBase * (i % 3 === 0 ? 0.70 : 0.66);
+          ctx.strokeStyle = `rgba(${cr},${cg},${cb},${i % 3 === 0 ? 0.85 : 0.35})`;
+          ctx.lineWidth = i % 3 === 0 ? 2 : 1;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * inner, Math.sin(ang) * inner);
+          ctx.lineTo(Math.cos(ang) * outer, Math.sin(ang) * outer);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Inner core ring
+      ctx.strokeStyle = `rgba(${cr},${cg},${cb},${0.75 + pulse * 0.25})`;
+      ctx.lineWidth = detailed ? 3.5 : 2;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rBase * 0.48, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Speaking/Listening waveform ring
+      if (detailed && (state.aiState === 'listening' || state.aiState === 'speaking')) {
+        const bars = 32;
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = `rgba(${cr},${cg},${cb},0.9)`;
+        ctx.lineWidth = 2;
+        for (let i = 0; i < bars; i++) {
+          const ang = (i * Math.PI * 2) / bars;
+          const amp = 4 + Math.abs(Math.sin(pulsePhase * 4 + i * 0.65)) * 11;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * (rBase * 0.50), Math.sin(ang) * (rBase * 0.50));
+          ctx.lineTo(Math.cos(ang) * (rBase * 0.50 + amp), Math.sin(ang) * (rBase * 0.50 + amp));
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Bright core fill
+      const coreGrad = ctx.createRadialGradient(cx, cy, 2, cx, cy, rBase * 0.36);
+      coreGrad.addColorStop(0, `rgba(255,255,255,${0.32 + pulse * 0.16})`);
+      coreGrad.addColorStop(0.5, `rgba(${cr},${cg},${cb},${0.25 + pulse * 0.14})`);
+      coreGrad.addColorStop(1, `rgba(${cr},${cg},${cb},0.02)`);
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, rBase * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const arcCanvas = document.getElementById('arcCanvas');
+    const arcCtx = arcCanvas.getContext('2d');
+    const miniCanvas = document.getElementById('miniCanvas');
+    const miniCtx = miniCanvas.getContext('2d');
+    const orbCanvas = document.getElementById('orbCanvas');
+    const orbCtx = orbCanvas.getContext('2d');
+
+    function animate() {
+      rotA += 0.008;
+      rotB += 0.012;
+      pulsePhase += 0.045;
+      if (state.mode === 'full') drawReactor(arcCtx, arcCanvas.width, true);
+      if (state.mode === 'widget') drawReactor(miniCtx, miniCanvas.width, false);
+      if (state.mode === 'orb') drawReactor(orbCtx, orbCanvas.width, false);
+      requestAnimationFrame(animate);
+    }
+
+    // ---------- Clock & Battery ----------
+    function updateClock() {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      const dateStr = now.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+      document.getElementById('liveClock').textContent = timeStr;
+      document.getElementById('widgetClock').textContent = timeStr;
+      document.getElementById('liveDateLine').textContent = `${dateStr} • LOCAL TELEMETRY`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    if (navigator.getBattery) {
+      navigator.getBattery().then((bat) => {
+        const syncBat = () => {
+          const pct = Math.round(bat.level * 100);
+          state.batteryText = `${pct}%${bat.charging ? ' ⚡' : ''}`;
+          document.getElementById('telemetryBattery').textContent = state.batteryText;
+        };
+        syncBat();
+        bat.addEventListener('levelchange', syncBat);
+        bat.addEventListener('chargingchange', syncBat);
+      }).catch(() => {});
+    }
+
+    // ---------- Timer ----------
+    function formatTime(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function renderTimer() {
+      const formatted = formatTime(state.timerRemaining);
+      document.getElementById('timerDisplay').textContent = formatted;
+      document.getElementById('widgetTimerBadge').textContent = `TIMER ${formatted}`;
+      const btn = document.getElementById('timerToggleBtn');
+      if (state.timerRunning) btn.textContent = 'Pause';
+      else if (state.timerRemaining > 0) btn.textContent = 'Resume';
+      else btn.textContent = 'Start 5m';
+    }
+
+    function startTimer(seconds) {
+      clearInterval(state.timerInterval);
+      if (typeof seconds === 'number') state.timerRemaining = seconds;
+      if (state.timerRemaining <= 0) state.timerRemaining = 300;
+      state.timerRunning = true;
+      renderTimer();
+      state.timerInterval = setInterval(() => {
+        state.timerRemaining -= 1;
+        if (state.timerRemaining <= 0) {
+          state.timerRemaining = 0;
+          state.timerRunning = false;
+          clearInterval(state.timerInterval);
+          renderTimer();
+          sfxAlert();
+          const msg = `Timer complete, ${state.userName}. Ready for your next objective.`;
+          addMessage('jarvis', msg);
+          speak(msg);
+          showToast('Timer Complete!');
+          return;
+        }
+        renderTimer();
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      state.timerRunning = false;
+      clearInterval(state.timerInterval);
+      renderTimer();
+    }
+
+    function resetTimer() {
+      state.timerRunning = false;
+      clearInterval(state.timerInterval);
+      state.timerRemaining = 0;
+      renderTimer();
+    }
+
+    // ---------- Chat Log ----------
+    function addMessage(sender, text) {
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      state.messages.push({ sender, text, ts });
+      if (sender === 'jarvis') {
+        state.lastReply = text;
+        document.getElementById('widgetLastReply').textContent = text;
+      }
+      renderMessages();
+    }
+
+    function renderMessages() {
+      const log = document.getElementById('chatLog');
+      log.innerHTML = '';
+      state.messages.forEach((m) => {
+        const isUser = m.sender === 'user';
+        const wrap = document.createElement('div');
+        wrap.className = `flex flex-col ${isUser ? 'items-end' : 'items-start'}`;
+
+        const meta = document.createElement('div');
+        meta.className = 'font-mono-tech text-[10px] muted-text mb-1 px-1';
+        meta.textContent = `${isUser ? 'YOU' : 'J.A.R.V.I.S.'} • ${m.ts}`;
+
+        const bubble = document.createElement('div');
+        bubble.className = isUser
+          ? 'max-w-[85%] rounded-2xl rounded-tr-sm px-3.5 py-2 text-xs sm:text-sm bg-white/10 border border-white/15'
+          : 'max-w-[90%] rounded-2xl rounded-tl-sm px-3.5 py-2.5 text-xs sm:text-sm glass-card border-[var(--accent-border)] leading-relaxed whitespace-pre-line';
+        bubble.textContent = m.text;
+
+        wrap.appendChild(meta);
+        wrap.appendChild(bubble);
+        log.appendChild(wrap);
+      });
+      log.scrollTop = log.scrollHeight;
+    }
+
+    // ---------- Tasks & Notes ----------
+    function saveTasks() { Storage.set('tasks', state.tasks); renderTasks(); }
+    function saveNotes() { Storage.set('notes', state.notes); renderNotes(); }
+
+    function renderTasks() {
+      const list = document.getElementById('taskList');
+      list.innerHTML = '';
+      if (!state.tasks.length) {
+        list.innerHTML = '<div class="muted-text text-center py-6 font-mono-tech text-[11px]">No tasks queued.</div>';
+      }
+      state.tasks.forEach((task) => {
+        const row = document.createElement('div');
+        row.className = 'glass-card rounded-xl px-2.5 py-2 flex items-center justify-between gap-2';
+
+        const idx = state.tasks.indexOf(task) + 1;
+        const priColor = task.priority === 'high' ? 'text-rose-400 border-rose-400/40' : task.priority === 'low' ? 'text-slate-400 border-white/15' : 'accent-text border-[var(--accent-border)]';
+        const left = document.createElement('button');
+        left.className = 'flex items-start gap-2 text-left flex-1 min-w-0';
+        left.innerHTML = `<span class="w-4 h-4 mt-0.5 rounded border flex items-center justify-center shrink-0 text-[10px] ${task.done ? 'bg-[var(--accent)] border-[var(--accent)] text-black font-bold' : 'border-[var(--accent-border)]'}">${task.done ? '✓' : ''}</span><div class="min-w-0 flex-1"><div class="truncate ${task.done ? 'line-through muted-text' : ''}"></div><div class="flex items-center gap-1.5 mt-0.5 font-mono-tech text-[9px] muted-text"><span>#${idx}</span>${task.priority && task.priority !== 'normal' ? `<span class="px-1 rounded border ${priColor} uppercase">${task.priority}</span>` : ''}${task.due ? `<span class="truncate due-tag"></span>` : ''}</div></div>`;
+        left.querySelector('div > div:first-child').textContent = task.text;
+        const dueEl = left.querySelector('.due-tag');
+        if (dueEl) dueEl.textContent = task.due;
+        left.addEventListener('click', () => {
+          task.done = !task.done;
+          playTone(task.done ? 740 : 420, 0.06, 'sine', 0.03);
+          saveTasks();
+        });
+
+        const del = document.createElement('button');
+        del.className = 'muted-text hover:text-rose-400 text-xs px-1 shrink-0';
+        del.textContent = '✕';
+        del.addEventListener('click', () => {
+          state.tasks = state.tasks.filter((t) => t.id !== task.id);
+          saveTasks();
+        });
+
+        row.appendChild(left);
+        row.appendChild(del);
+        list.appendChild(row);
+      });
+
+      const openCount = state.tasks.filter((t) => !t.done).length;
+      document.getElementById('taskCountLabel').textContent = `${openCount} open / ${state.tasks.length} total`;
+      document.getElementById('telemetryTasks').textContent = `${openCount} Open`;
+      document.getElementById('widgetTaskBadge').textContent = `${openCount} TASKS`;
+    }
+
+    function renderNotes() {
+      const list = document.getElementById('noteList');
+      list.innerHTML = '';
+      if (!state.notes.length) {
+        list.innerHTML = '<div class="muted-text text-center py-6 font-mono-tech text-[11px]">No saved notes.</div>';
+      }
+      state.notes.forEach((n) => {
+        const card = document.createElement('div');
+        card.className = 'glass-card rounded-xl p-2.5 space-y-1';
+        const head = document.createElement('div');
+        head.className = 'flex items-center justify-between text-[10px] font-mono-tech muted-text';
+        head.innerHTML = `<span>${n.ts}</span>`;
+        const del = document.createElement('button');
+        del.className = 'hover:text-rose-400';
+        del.textContent = '✕';
+        del.addEventListener('click', () => {
+          state.notes = state.notes.filter((x) => x.id !== n.id);
+          saveNotes();
+        });
+        head.appendChild(del);
+        const body = document.createElement('div');
+        body.className = 'leading-relaxed break-words';
+        body.textContent = n.text;
+        card.appendChild(head);
+        card.appendChild(body);
+        list.appendChild(card);
+      });
+    }
+
+    // ---------- Theme / Protocol ----------
+    function applyTheme(name) {
+      if (!THEMES[name]) return;
+      state.theme = name;
+      document.body.setAttribute('data-theme', name);
+      document.getElementById('protocolLabel').textContent = THEMES[name].label;
+      Storage.set('theme', name);
+      sfxActivate();
+    }
+
+    // ---------- View Modes ----------
+    function setMode(mode) {
+      state.mode = mode;
+      document.getElementById('fullHud').classList.toggle('hidden', mode !== 'full');
+      document.getElementById('compactWidget').classList.toggle('hidden', mode !== 'widget');
+      document.getElementById('orbDock').classList.toggle('hidden', mode !== 'orb');
+      document.getElementById('desktopPreview').classList.toggle('hidden', mode === 'full');
+      sfxActivate();
+    }
+
+    // ---------- Draggable Widget & Orb ----------
+    function makeDraggable(el, handle) {
+      let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0, moved = false;
+
+      handle.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button, input')) {
+          if (el.id !== 'orbDock') return;
+        }
+        dragging = true;
+        moved = false;
+        const rect = el.getBoundingClientRect();
+        origLeft = rect.left;
+        origTop = rect.top;
+        startX = e.clientX;
+        startY = e.clientY;
+        el.style.right = 'auto';
+        el.style.bottom = 'auto';
+        el.style.left = `${origLeft}px`;
+        el.style.top = `${origTop}px`;
+        handle.setPointerCapture(e.pointerId);
+      });
+
+      handle.addEventListener('pointermove', (e) => {
+        if (!dragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) moved = true;
+        const maxX = window.innerWidth - el.offsetWidth - 8;
+        const maxY = window.innerHeight - el.offsetHeight - 8;
+        el.style.left = `${Math.max(8, Math.min(maxX, origLeft + dx))}px`;
+        el.style.top = `${Math.max(8, Math.min(maxY, origTop + dy))}px`;
+      });
+
+      handle.addEventListener('pointerup', () => {
+        dragging = false;
+        el.dataset.wasDragged = moved ? '1' : '0';
+      });
+    }
+
+    makeDraggable(document.getElementById('compactWidget'), document.getElementById('widgetDragBar'));
+    makeDraggable(document.getElementById('orbDock'), document.getElementById('orbDock'));
+
+    // ---------- Safe Arithmetic Parser ----------
+    function evalSafeMath(expr) {
+      const cleaned = expr.replace(/×/g, '*').replace(/÷/g, '/').replace(/\^/g, '**').replace(/,/g, '').trim();
+      if (!/^[0-9+\-*/().\s]+$/.test(cleaned)) return null;
+      try {
+        const fn = new Function(`"use strict"; return (${cleaned});`);
+        const val = fn();
+        if (typeof val === 'number' && Number.isFinite(val)) {
+          return Math.round(val * 100000) / 100000;
+        }
+      } catch {}
+      return null;
+    }
+
+    // ---------- Unit Converter ----------
+    function tryUnitConvert(text) {
+      const m = text.match(/convert\s+([\d.]+)\s*(km|kilometers?|mi|miles?|kg|lbs?|pounds?|c|celsius|f|fahrenheit|cm|in|inches?|m|ft|feet)\s*(?:to|in)\s*(km|kilometers?|mi|miles?|kg|lbs?|pounds?|c|celsius|f|fahrenheit|cm|in|inches?|m|ft|feet)/i);
+      if (!m) return null;
+      const val = parseFloat(m[1]);
+      if (Number.isNaN(val)) return null;
+      const from = m[2].toLowerCase().slice(0, 2);
+      const to = m[3].toLowerCase().slice(0, 2);
+      const fmt = (n) => (Math.round(n * 100) / 100).toString();
+      if (from === 'km' && to === 'mi') return `${val} km = ${fmt(val * 0.621371)} miles`;
+      if (from === 'mi' && to === 'km') return `${val} miles = ${fmt(val * 1.60934)} km`;
+      if (from === 'kg' && (to === 'lb' || to === 'po')) return `${val} kg = ${fmt(val * 2.20462)} lbs`;
+      if ((from === 'lb' || from === 'po') && to === 'kg') return `${val} lbs = ${fmt(val / 2.20462)} kg`;
+      if (from === 'c' && to === 'f') return `${val}°C = ${fmt((val * 9) / 5 + 32)}°F`;
+      if (from === 'f' && to === 'c') return `${val}°F = ${fmt(((val - 32) * 5) / 9)}°C`;
+      if (from === 'cm' && to === 'in') return `${val} cm = ${fmt(val / 2.54)} inches`;
+      if (from === 'in' && to === 'cm') return `${val} inches = ${fmt(val * 2.54)} cm`;
+      if (from === 'm' && to === 'ft') return `${val} m = ${fmt(val * 3.28084)} ft`;
+      if (from === 'ft' && to === 'm') return `${val} ft = ${fmt(val / 3.28084)} m`;
+      return null;
+    }
+
+    // ---------- Optional Gemini API Fallback ----------
+    async function askGemini(promptText) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${encodeURIComponent(state.apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [{
+              text: `You are J.A.R.V.I.S., a calm, concise, witty AI assistant widget. Address the user as "${state.userName}". Answer in 2-4 crisp sentences max.\n\nUser: ${promptText}`
+            }]
+          }]
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'No response received from neural link.';
+    }
+
+    // ---------- Smart Task Extraction & Instant Knowledge ----------
+    function parseTaskDetails(raw) {
+      let text = raw.trim();
+      let priority = 'normal';
+      let due = '';
+      if (/\b(urgent|asap|critical|high priority|important)\b/i.test(text)) {
+        priority = 'high';
+        text = text.replace(/\b(urgent|asap|high priority|important)\b/ig, '').trim();
+      } else if (/\b(low priority|later|someday)\b/i.test(text)) {
+        priority = 'low';
+        text = text.replace(/\b(low priority)\b/ig, '').trim();
+      }
+      const dueMatch = text.match(/\b(today|tomorrow|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?:\s+at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?)?\b/i);
+      if (dueMatch) {
+        due = dueMatch[0].trim();
+        text = text.replace(dueMatch[0], '').trim();
+      } else {
+        const atMatch = text.match(/\bat\s+(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b/i);
+        if (atMatch) {
+          due = atMatch[1].trim();
+          text = text.replace(atMatch[0], '').trim();
+        }
+      }
+      text = text.replace(/[.,;\s]+$/g, '').replace(/^[:\s-]+/g, '').trim();
+      return { text: text || raw.trim(), priority, due };
+    }
+
+    async function askWikipedia(question) {
+      const cleaned = question
+        .replace(/^(who is|who was|what is|what are|what was|tell me about|explain|define|search wiki for|describe)\s+/i, '')
+        .replace(/[?.!]+$/g, '')
+        .trim();
+      if (!cleaned || cleaned.length < 2) return null;
+      try {
+        const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(cleaned)}`);
+        if (!res.ok) return null;
+        const data = await res.json();
+        if (data && data.extract && data.type !== 'disambiguation') {
+          const sentences = data.extract.split(/(?<=[.!?])\s+/).slice(0, 2).join(' ');
+          return `${sentences}`;
+        }
+      } catch {}
+      return null;
+    }
+
+    // ---------- Local Command Engine ----------
+    async function handleCommand(rawText) {
+      const input = rawText.trim();
+      if (!input) return;
+      const lower = input.toLowerCase();
+      addMessage('user', input);
+      setAiState('processing');
+
+      let reply = null;
+
+      // Greetings
+      if (/^(hi|hello|hey|wake up|jarvis|good\s+(morning|afternoon|evening))/.test(lower)) {
+        const hr = new Date().getHours();
+        const part = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+        reply = `${part}, ${state.userName}. All systems nominal. How may I assist you?`;
+      }
+      // Help
+      else if (/^(help|commands|what can you do)/.test(lower)) {
+        reply = `Try asking me naturally:\n• "create a task to call Arun tomorrow at 5pm"\n• "I need to finish the report urgent"\n• "show tasks" / "complete task 1" / "delete task 2"\n• "what is 18% of 4500" / "convert 100 km to miles"\n• "who is Nikola Tesla" / "what is black hole"\n• "set timer 10 minutes" / "briefing" / "note: [text]"\n• "protocol cobalt | amber | crimson | stealth"\n• "widget mode" / "orb mode" / "full hud"`;
+      }
+      // Briefing
+      else if (lower.includes('briefing') || lower.includes('status report')) {
+        const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const openTasks = state.tasks.filter((t) => !t.done).length;
+        const timerText = state.timerRemaining > 0 ? formatTime(state.timerRemaining) + ' active' : 'none running';
+        reply = `Briefing for ${state.userName}: It is ${timeStr}. You have ${openTasks} open task${openTasks === 1 ? '' : 's'}, ${state.notes.length} saved note${state.notes.length === 1 ? '' : 's'}, active timer: ${timerText}. Power telemetry: ${state.batteryText}.`;
+      }
+      // Diagnostics
+      else if (lower.includes('diagnostic') || lower.includes('system check')) {
+        reply = `Running diagnostics… Arc Core nominal. Voice synthesis: ${state.voiceEnabled ? 'ONLINE' : 'MUTED'}. Speech input: ${SpeechRec ? 'AVAILABLE' : 'UNAVAILABLE'}. Neural API link: ${state.apiKey ? 'CONFIGURED' : 'LOCAL MODE'}. Battery: ${state.batteryText}.`;
+      }
+      // Time / Date
+      else if (lower.includes('what time') || lower === 'time') {
+        reply = `The current time is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}, ${state.userName}.`;
+      } else if (lower.includes('date') || lower.includes('what day')) {
+        reply = `Today is ${new Date().toLocaleDateString([], { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}.`;
+      }
+      // Timers
+      else if (/(?:set|start)\s+(?:a\s+)?timer\s+(?:for\s+)?(\d+)\s*(s|sec|seconds?|m|min|minutes?|h|hr|hours?)/i.test(input)) {
+        const m = input.match(/(\d+)\s*(s|sec|seconds?|m|min|minutes?|h|hr|hours?)/i);
+        const amount = parseInt(m[1], 10);
+        const unit = m[2].toLowerCase();
+        const mult = unit.startsWith('h') ? 3600 : unit.startsWith('m') ? 60 : 1;
+        startTimer(amount * mult);
+        reply = `Timer set for ${amount} ${unit}. Counting down now.`;
+      } else if (lower.includes('pause timer') || lower.includes('stop timer')) {
+        pauseTimer();
+        reply = 'Timer paused.';
+      } else if (lower.includes('reset timer')) {
+        resetTimer();
+        reply = 'Timer reset to zero.';
+      }
+      // Tasks (natural create, list, complete, delete, clear)
+      else if (/^(?:add|create|new|make)\s+(?:a\s+)?(?:task|todo|to-do|reminder)\s*(?:to|:)?\s+(.+)/i.test(input) ||
+               /^(?:remind\s+me\s+to|task:|todo:|i\s+need\s+to|i\s+have\s+to|don'?t\s+forget\s+to)\s+(.+)/i.test(input)) {
+        const m = input.match(/^(?:add|create|new|make)\s+(?:a\s+)?(?:task|todo|to-do|reminder)\s*(?:to|:)?\s+(.+)/i) ||
+                  input.match(/^(?:remind\s+me\s+to|task:|todo:|i\s+need\s+to|i\s+have\s+to|don'?t\s+forget\s+to)\s+(.+)/i);
+        const rawBody = m[1].trim();
+        const details = parseTaskDetails(rawBody);
+        state.tasks.unshift({ id: Date.now(), text: details.text, priority: details.priority, due: details.due, done: false });
+        saveTasks();
+        const extras = [details.priority === 'high' ? 'high priority' : '', details.due ? `due ${details.due}` : ''].filter(Boolean).join(', ');
+        reply = `Task created${extras ? ` (${extras})` : ''}: "${details.text}".`;
+      } else if (/^(?:complete|finish|done|mark\s+done|check\s+off)\s+(?:task\s*)?#?(\d+)/i.test(lower)) {
+        const num = parseInt(lower.match(/(\d+)/)[1], 10);
+        if (state.tasks[num - 1]) {
+          state.tasks[num - 1].done = true;
+          saveTasks();
+          reply = `Marked task #${num} complete: "${state.tasks[num - 1].text}".`;
+        } else {
+          reply = `I couldn't find task #${num}. You currently have ${state.tasks.length} tasks.`;
+        }
+      } else if (/^(?:delete|remove)\s+(?:task\s*)?#?(\d+)/i.test(lower)) {
+        const num = parseInt(lower.match(/(\d+)/)[1], 10);
+        if (state.tasks[num - 1]) {
+          const [removed] = state.tasks.splice(num - 1, 1);
+          saveTasks();
+          reply = `Removed task #${num}: "${removed.text}".`;
+        } else {
+          reply = `I couldn't find task #${num}.`;
+        }
+      } else if (lower.includes('clear completed') || lower.includes('clear done')) {
+        const before = state.tasks.length;
+        state.tasks = state.tasks.filter((t) => !t.done);
+        saveTasks();
+        reply = `Cleared ${before - state.tasks.length} completed task(s).`;
+      } else if (/(?:show|list|what are|my)\s+tasks|^tasks$/i.test(lower) || lower.includes("what's left")) {
+        const open = state.tasks.filter((t) => !t.done);
+        reply = open.length
+          ? `Open tasks (${open.length}):\n` + open.map((t) => {
+              const idx = state.tasks.indexOf(t) + 1;
+              return `#${idx} ${t.text}${t.priority === 'high' ? ' [HIGH]' : ''}${t.due ? ` (${t.due})` : ''}`;
+            }).join('\n')
+          : 'Your task queue is completely clear.';
+      }
+      // Notes
+      else if (/^(?:note:|add\s+note|remember\s+(?:that\s+)?)\s*(.+)/i.test(input)) {
+        const text = input.match(/^(?:note:|add\s+note|remember\s+(?:that\s+)?)\s*(.+)/i)[1].trim();
+        const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        state.notes.unshift({ id: Date.now(), text, ts });
+        saveNotes();
+        reply = `Noted and saved locally: "${text}".`;
+      }
+      // Protocols / Themes
+      else if (/protocol\s+(cobalt|amber|crimson|stealth)/i.test(lower)) {
+        const t = lower.match(/protocol\s+(cobalt|amber|crimson|stealth)/i)[1];
+        applyTheme(t);
+        reply = `Switching HUD to ${THEMES[t].label} protocol.`;
+      }
+      // Widget Modes
+      else if (lower.includes('widget mode') || lower === 'widget' || lower.includes('compact')) {
+        setMode('widget');
+        reply = 'Compact floating widget engaged. Drag the header to reposition.';
+      } else if (lower.includes('orb mode') || lower === 'orb') {
+        setMode('orb');
+        reply = 'Mini orb docked. Tap to wake.';
+      } else if (lower.includes('full hud') || lower.includes('expand')) {
+        setMode('full');
+        reply = 'Expanding full tactical HUD.';
+      }
+      // Search launch
+      else if (/^search(?:\s+for)?\s+(.+)/i.test(input)) {
+        const q = input.match(/^search(?:\s+for)?\s+(.+)/i)[1].trim();
+        window.open(`https://www.google.com/search?q=${encodeURIComponent(q)}`, '_blank', 'noopener,noreferrer');
+        reply = `Opening web search for "${q}".`;
+      }
+      // Unit Conversion
+      else if (tryUnitConvert(input)) {
+        reply = tryUnitConvert(input);
+      }
+      // Percentage Math (e.g. "what is 18% of 4500")
+      else if (/(?:what\s+is\s+)?([\d.]+)\s*%\s*of\s*([\d.,]+)/i.test(input)) {
+        const pm = input.match(/([\d.]+)\s*%\s*of\s*([\d.,]+)/i);
+        const pct = parseFloat(pm[1]);
+        const base = parseFloat(pm[2].replace(/,/g, ''));
+        if (!Number.isNaN(pct) && !Number.isNaN(base)) {
+          const val = Math.round((pct / 100) * base * 10000) / 10000;
+          reply = `${pct}% of ${pm[2]} is ${val}.`;
+        }
+      }
+      // Calculator
+      else if (/^(?:what\s+is\s+|calc|calculate|math)?\s*([0-9+\-*/().\s^×÷]+)\??$/i.test(input)) {
+        const expr = input.replace(/^(?:what\s+is\s+|calc|calculate|math)\s*/i, '').replace(/\?$/, '');
+        const res = evalSafeMath(expr);
+        if (res !== null) reply = `${expr.trim()} = ${res}`;
+      }
+
+      // Optional Gemini API fallback (best for open-ended Q&A)
+      if (!reply && state.apiKey) {
+        try {
+          reply = await askGemini(input);
+        } catch (err) {
+          reply = `Neural link returned an error (${err.message}). Check your API key in Settings, or type "help" for local commands.`;
+        }
+      }
+
+      // Instant Wikipedia Q&A fallback for factual questions when no API key is set
+      if (!reply && /^(who is|who was|what is|what are|what was|tell me about|explain|define|describe)\s+/i.test(input)) {
+        const wiki = await askWikipedia(input);
+        if (wiki) reply = wiki;
+      }
+
+      // Default friendly fallback
+      if (!reply) {
+        reply = `I didn't recognize "${input}" in local mode. Try "create task [text]", "what is 18% of 4500", "who is Albert Einstein", or add an optional Gemini API key in ⚙ Settings for full open-ended chat.`;
+      }
+
+      setTimeout(() => {
+        sfxReply();
+        addMessage('jarvis', reply);
+        setAiState('standby');
+        speak(reply);
+      }, 220);
+    }
+
+    // ---------- UI Event Bindings ----------
+    document.getElementById('cmdForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('cmdInput');
+      const val = inp.value;
+      inp.value = '';
+      handleCommand(val);
+    });
+
+    document.getElementById('widgetCmdForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('widgetCmdInput');
+      const val = inp.value;
+      inp.value = '';
+      handleCommand(val);
+    });
+
+    document.getElementById('coreButton').addEventListener('click', toggleVoiceInput);
+    document.getElementById('micBtn').addEventListener('click', toggleVoiceInput);
+    document.getElementById('widgetMicBtn').addEventListener('click', toggleVoiceInput);
+
+    document.querySelectorAll('.quick-cmd').forEach((btn) => {
+      btn.addEventListener('click', () => handleCommand(btn.dataset.cmd));
+    });
+
+    document.querySelectorAll('.quick-timer').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const secs = parseInt(btn.dataset.timer, 10);
+        startTimer(secs);
+        sfxActivate();
+        showToast(`Timer started: ${formatTime(secs)}`);
+      });
+    });
+
+    document.getElementById('timerToggleBtn').addEventListener('click', () => {
+      if (state.timerRunning) pauseTimer();
+      else startTimer();
+      sfxActivate();
+    });
+    document.getElementById('timerResetBtn').addEventListener('click', () => {
+      resetTimer();
+      sfxActivate();
+    });
+
+    document.getElementById('clearLogBtn').addEventListener('click', () => {
+      state.messages = [];
+      addMessage('jarvis', `Terminal cleared, ${state.userName}. Ready for your next command.`);
+    });
+
+    document.getElementById('taskForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('taskInput');
+      const pri = document.getElementById('taskPriority');
+      const due = document.getElementById('taskDue');
+      const text = inp.value.trim();
+      if (!text) return;
+      state.tasks.unshift({ id: Date.now(), text, priority: pri.value || 'normal', due: due.value.trim(), done: false });
+      inp.value = '';
+      due.value = '';
+      pri.value = 'normal';
+      saveTasks();
+      sfxActivate();
+      showToast('Task created');
+    });
+
+    document.getElementById('clearDoneTasksBtn').addEventListener('click', () => {
+      state.tasks = state.tasks.filter((t) => !t.done);
+      saveTasks();
+    });
+
+    document.getElementById('noteForm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('noteInput');
+      const text = inp.value.trim();
+      if (!text) return;
+      const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      state.notes.unshift({ id: Date.now(), text, ts });
+      inp.value = '';
+      saveNotes();
+      sfxActivate();
+    });
+
+    // Deck Tabs
+    document.querySelectorAll('.deck-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.deck-tab').forEach((t) => {
+          t.classList.remove('accent-btn');
+          t.classList.add('muted-text');
+        });
+        tab.classList.add('accent-btn');
+        tab.classList.remove('muted-text');
+        document.querySelectorAll('.deck-panel').forEach((p) => p.classList.add('hidden'));
+        document.getElementById('tab-' + tab.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    // Theme Cards
+    document.querySelectorAll('[data-theme-set]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyTheme(btn.dataset.themeSet);
+        showToast(`Protocol: ${THEMES[btn.dataset.themeSet].label}`);
+      });
+    });
+
+    // Voice & SFX toggles
+    function syncAudioButtons() {
+      document.getElementById('voiceToggleIcon').textContent = state.voiceEnabled ? '🔊' : '🔇';
+      document.getElementById('sfxToggleIcon').textContent = state.sfxEnabled ? '♪' : '✕';
+    }
+    document.getElementById('voiceToggleBtn').addEventListener('click', () => {
+      state.voiceEnabled = !state.voiceEnabled;
+      Storage.set('voiceEnabled', state.voiceEnabled);
+      if (!state.voiceEnabled && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+      syncAudioButtons();
+      showToast(`Voice output ${state.voiceEnabled ? 'enabled' : 'muted'}`);
+    });
+    document.getElementById('sfxToggleBtn').addEventListener('click', () => {
+      state.sfxEnabled = !state.sfxEnabled;
+      Storage.set('sfxEnabled', state.sfxEnabled);
+      syncAudioButtons();
+      showToast(`HUD SFX ${state.sfxEnabled ? 'enabled' : 'muted'}`);
+    });
+
+    // Mode switching buttons
+    document.getElementById('toWidgetBtn').addEventListener('click', () => setMode('widget'));
+    document.getElementById('toOrbBtn').addEventListener('click', () => setMode('orb'));
+    document.getElementById('widgetExpandBtn').addEventListener('click', () => setMode('full'));
+    document.getElementById('widgetToOrbBtn').addEventListener('click', () => setMode('orb'));
+    document.getElementById('previewRestoreBtn').addEventListener('click', () => setMode('full'));
+    document.getElementById('orbWakeBtn').addEventListener('click', () => {
+      const dock = document.getElementById('orbDock');
+      if (dock.dataset.wasDragged === '1') return;
+      setMode('widget');
+    });
+
+    // Popup launcher
+    document.getElementById('popupLaunchBtn').addEventListener('click', () => {
+      const w = window.open(window.location.href, 'jarvisWidget', 'width=400,height=560,resizable=yes');
+      if (!w) showToast('Popup blocked — allow popups or use Embed');
+    });
+
+    // Settings modal
+    const settingsModal = document.getElementById('settingsModal');
+    const pitchInput = document.getElementById('settingVoicePitch');
+    const rateInput = document.getElementById('settingVoiceRate');
+    const pitchVal = document.getElementById('pitchVal');
+    const rateVal = document.getElementById('rateVal');
+
+    pitchInput.addEventListener('input', () => { pitchVal.textContent = parseFloat(pitchInput.value).toFixed(2); });
+    rateInput.addEventListener('input', () => { rateVal.textContent = parseFloat(rateInput.value).toFixed(2); });
+
+    document.getElementById('testVoiceBtn').addEventListener('click', () => {
+      state.voiceName = document.getElementById('settingVoiceName').value;
+      state.voicePitch = parseFloat(pitchInput.value) || 0.88;
+      state.voiceRate = parseFloat(rateInput.value) || 0.96;
+      speak(`At your service, ${state.userName}. All systems are operating within normal parameters.`, true);
+      showToast('Testing J.A.R.V.I.S. voice');
+    });
+
+    document.getElementById('settingsBtn').addEventListener('click', () => {
+      populateVoiceSelect();
+      document.getElementById('settingUserName').value = state.userName;
+      document.getElementById('settingApiKey').value = state.apiKey;
+      pitchInput.value = state.voicePitch;
+      rateInput.value = state.voiceRate;
+      pitchVal.textContent = parseFloat(state.voicePitch).toFixed(2);
+      rateVal.textContent = parseFloat(state.voiceRate).toFixed(2);
+      settingsModal.classList.remove('hidden');
+    });
+    document.getElementById('closeSettingsBtn').addEventListener('click', () => settingsModal.classList.add('hidden'));
+    document.getElementById('clearApiKeyBtn').addEventListener('click', () => {
+      state.apiKey = '';
+      Storage.set('apiKey', '');
+      document.getElementById('settingApiKey').value = '';
+      document.getElementById('telemetryEngine').textContent = 'Local';
+      showToast('API key cleared');
+    });
+    document.getElementById('saveSettingsBtn').addEventListener('click', () => {
+      const nameVal = document.getElementById('settingUserName').value.trim();
+      state.userName = nameVal || 'sir';
+      state.apiKey = document.getElementById('settingApiKey').value.trim();
+      state.voiceName = document.getElementById('settingVoiceName').value;
+      state.voicePitch = parseFloat(pitchInput.value) || 0.88;
+      state.voiceRate = parseFloat(rateInput.value) || 0.96;
+      Storage.set('userName', state.userName);
+      Storage.set('apiKey', state.apiKey);
+      Storage.set('voiceName', state.voiceName);
+      Storage.set('voicePitch', state.voicePitch);
+      Storage.set('voiceRate', state.voiceRate);
+      document.getElementById('telemetryEngine').textContent = state.apiKey ? 'Gemini AI' : 'Local';
+      settingsModal.classList.add('hidden');
+      sfxActivate();
+      showToast('Settings & voice saved');
+    });
+
+    // Embed modal
+    const embedModal = document.getElementById('embedModal');
+    document.getElementById('embedModalBtn').addEventListener('click', () => embedModal.classList.remove('hidden'));
+    document.getElementById('closeEmbedBtn').addEventListener('click', () => embedModal.classList.add('hidden'));
+    document.getElementById('copyEmbedBtn').addEventListener('click', async () => {
+      const text = document.getElementById('embedSnippet').textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      }
+      showToast('Embed snippet copied!');
+    });
+
+    document.getElementById('downloadHtmlBtn').addEventListener('click', () => {
+      try {
+        const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'jarvis_widget.html';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Downloaded jarvis_widget.html');
+      } catch {
+        showToast('Download blocked in preview');
+      }
+    });
+
+    // Keyboard shortcut (Alt+J or Ctrl+Space) to focus command input
+    document.addEventListener('keydown', (e) => {
+      if ((e.altKey && e.key.toLowerCase() === 'j') || (e.ctrlKey && e.code === 'Space')) {
+        e.preventDefault();
+        if (state.mode === 'widget') document.getElementById('widgetCmdInput').focus();
+        else {
+          if (state.mode === 'orb') setMode('full');
+          document.getElementById('cmdInput').focus();
+        }
+      }
+    });
+
+    // Close modals on backdrop click
+    [settingsModal, embedModal].forEach((m) => {
+      m.addEventListener('click', (e) => {
+        if (e.target === m) m.classList.add('hidden');
+      });
+    });
+
+    // ---------- Initialize ----------
+    applyTheme(state.theme);
+    syncAudioButtons();
+    renderTasks();
+    renderNotes();
+    renderTimer();
+    document.getElementById('telemetryEngine').textContent = state.apiKey ? 'Gemini AI' : 'Local';
+    addMessage('jarvis', `Good day, ${state.userName}. J.A.R.V.I.S. HUD is online. Click the Arc Core to speak, try a quick command below, or switch to floating Widget / Orb mode anytime.`);
+    animate();
+  </script>
 </body>
 </html>

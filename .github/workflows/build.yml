@@ -9,6 +9,8 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.7' }
+      - name: Bundle Tailwind so the app looks right offline
+        run: curl -sSfL https://cdn.tailwindcss.com/3.4.17 -o app/src/main/assets/www/tailwind.js
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:

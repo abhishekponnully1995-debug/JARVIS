@@ -3,17 +3,18 @@
   'use strict';
   const A = window.Android;
   if (!A) return;
-  const KEY = 'jarvis_task_hub_state_v2';
+  const KEY = 'jarvis_tasks';
   const define = (obj, name, value) => Object.defineProperty(obj, name, { value, configurable: true });
 
   // Keep the home screen widget in step with saved tasks
+  const toWidget = (tasks) => A.syncState(JSON.stringify({
+    tasks: tasks.map((t) => ({ title: t.text, status: t.done ? 'done' : 'assigned' }))
+  }));
   const setItem = Storage.prototype.setItem;
   Storage.prototype.setItem = function (k, v) {
     setItem.call(this, k, v);
-    if (k === KEY) A.syncState(String(v));
+    if (k === KEY) toWidget(JSON.parse(v));
   };
-  const saved = localStorage.getItem(KEY);
-  if (saved) A.syncState(saved);
 
   define(navigator, 'clipboard', { writeText: (t) => { A.copy(String(t)); return Promise.resolve(); } });
 
@@ -37,20 +38,23 @@
   let utter = null;
   define(window, 'SpeechSynthesisUtterance', class { constructor(t) { this.text = t; } });
   define(window, 'speechSynthesis', {
-    speak: (u) => { utter = u; A.speak(String(u.text)); },
+    speak: (u) => { utter = u; A.speak(String(u.text), u.lang || 'en-GB', u.rate || 1, u.pitch || 1); },
     cancel: () => A.stopSpeaking(),
     getVoices: () => []
   });
   window.__tts = (type) => { if (utter && utter['on' + type]) utter['on' + type](); };
 
-  // Export through the Android share sheet (blob downloads do not work in WebView)
-  document.addEventListener('click', (e) => {
-    if (!e.target.closest('#exportBtn')) return;
-    e.stopPropagation();
-    A.share(localStorage.getItem(KEY) || '{"tasks":[],"activity":[]}');
-  }, true);
-
-  const style = document.createElement('style');
-  style.textContent = '#installHeaderBtn,#openInstallGuideBtn{display:none!important}';
-  document.head.appendChild(style);
+  // Runs after the page script: hide browser-only buttons and open what the widget asked for
+  window.addEventListener('load', () => {
+    const style = document.createElement('style');
+    style.textContent = '#popupLaunchBtn,#embedModalBtn{display:none!important}';
+    document.head.appendChild(style);
+    toWidget(state.tasks);
+    const q = new URLSearchParams(location.search);
+    const show = (id) => document.getElementById(id).scrollIntoView({ block: 'center' });
+    if (q.get('listen') === '1') { setMode('widget'); setTimeout(toggleVoiceInput, 400); }
+    else if (q.get('tab') === 'assign') { show('taskInput'); document.getElementById('taskInput').focus(); }
+    else if (q.get('tab') === 'tasks') show('taskList');
+    else if (q.get('checkin') === '1') handleCommand('briefing');
+  });
 })();

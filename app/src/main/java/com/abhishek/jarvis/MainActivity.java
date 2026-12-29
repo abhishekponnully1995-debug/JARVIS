@@ -36,7 +36,10 @@ public class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                return !r.getUrl().toString().startsWith(PAGE);
+                Uri u = r.getUrl();
+                if (u.toString().startsWith(PAGE)) return false;
+                if ("https".equals(u.getScheme())) startActivity(new Intent(Intent.ACTION_VIEW, u));
+                return true;
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
@@ -69,7 +72,7 @@ public class MainActivity extends Activity {
     /** The widget passes a query such as "tab=assign" to open the matching screen. */
     private void load(Intent intent) {
         String q = intent.getStringExtra("query");
-        web.loadUrl(PAGE + "?" + (q == null ? "mode=widget" : q));
+        web.loadUrl(PAGE + "?" + (q == null ? "" : q));
     }
 
     private void js(String fn, String type, String text) {
@@ -161,7 +164,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void stopListening() {
             runOnUiThread(() -> { if (recognizer != null) recognizer.stopListening(); });
         }
-        @JavascriptInterface public void speak(String text) { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis"); }
+        @JavascriptInterface public void speak(String text, String lang, float rate, float pitch) {
+            tts.setLanguage(java.util.Locale.forLanguageTag(lang));
+            tts.setSpeechRate(rate);
+            tts.setPitch(pitch);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis");
+        }
         @JavascriptInterface public void stopSpeaking() {
             tts.stop();
             js("__tts", "end", null);
