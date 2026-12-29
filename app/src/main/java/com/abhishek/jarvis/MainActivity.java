@@ -5,22 +5,30 @@ import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.provider.AlarmClock;
+import android.speech.tts.Voice;
 import android.os.Bundle;
 import android.speech.*;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.webkit.*;
 import java.util.ArrayList;
+import java.util.Locale;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String PAGE = "file:///android_asset/www/index.html";
-    private static final int MIC = 1, FILE = 2;
+    private static final int MIC = 1;
     private WebView web;
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
     private String pendingLang;
-    private ValueCallback<Uri[]> fileCallback;
+    private volatile boolean voiceReady;
+    private String[] pendingSpeech;
+    private float pendingRate, pendingPitch;
+    /** Google speech voices for British English that sound male. */
+    private static final String[] BRITISH_MALE = {"en-gb-x-rjs", "en-gb-x-gbb", "en-gb-x-gbd"};
 
     @Override
     protected void onCreate(Bundle state) {
@@ -42,21 +50,17 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        web.setWebChromeClient(new WebChromeClient() {
-            @Override
-            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
-                if (fileCallback != null) fileCallback.onReceiveValue(null);
-                fileCallback = cb;
-                Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE);
-                startActivityForResult(i, FILE);
-                return true;
-            }
-        });
-        tts = new TextToSpeech(this, status -> { });
+        tts = new TextToSpeech(this, status -> runOnUiThread(() -> {
+            if (status != TextToSpeech.SUCCESS) return;
+            voiceReady = true;
+            call("onVoices");
+            if (pendingSpeech != null) say(pendingSpeech[0], pendingSpeech[1], pendingRate, pendingPitch);
+            pendingSpeech = null;
+        }));
         tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-            @Override public void onStart(String id) { js("__tts", "start", null); }
-            @Override public void onDone(String id) { js("__tts", "end", null); }
-            @Override public void onError(String id) { js("__tts", "error", null); }
+            @Override public void onStart(String id) { call("onSpeaking", "true"); }
+            @Override public void onDone(String id) { call("onSpeaking", "false"); }
+            @Override public void onError(String id) { call("onSpeaking", "false"); }
         });
         setContentView(web);
         load(getIntent());
@@ -69,16 +73,45 @@ public class MainActivity extends Activity {
         load(intent);
     }
 
-    /** The widget passes a query such as "tab=assign" to open the matching screen. */
+    /** The widget passes an action: listen, add or briefing. */
     private void load(Intent intent) {
-        String q = intent.getStringExtra("query");
-        web.loadUrl(PAGE + "?" + (q == null ? "" : q));
+        String action = intent.getStringExtra("action");
+        intent.removeExtra("action");
+        web.loadUrl(PAGE + (action == null ? "" : "?action=" + action));
     }
 
-    private void js(String fn, String type, String text) {
-        String code = "window." + fn + "&&window." + fn + "(" + JSONObject.quote(type) + ","
-                + (text == null ? "null" : JSONObject.quote(text)) + ")";
+    @Override
+    protected void onResume() {
+        super.onResume();
+        call("onRefresh");   // pick up tasks ticked off on the widget
+    }
+
+    /** Calls a page function; arguments must already be valid JavaScript. */
+    private void call(String fn, String... args) {
+        String code = "window." + fn + "&&window." + fn + "(" + String.join(",", args) + ")";
         runOnUiThread(() -> { if (web != null) web.evaluateJavascript(code, null); });
+    }
+
+    private void speech(String type, String text) {
+        call("onSpeech", JSONObject.quote(type), JSONObject.quote(text == null ? "" : text));
+    }
+
+    private void say(String text, String name, float rate, float pitch) {
+        Voice chosen = null;
+        try {
+            for (Voice v : tts.getVoices()) if (v.getName().equals(name)) chosen = v;
+            for (String id : BRITISH_MALE) {
+                if (chosen != null) break;
+                for (Voice v : tts.getVoices()) {
+                    if (v.getName().startsWith(id) && !v.isNetworkConnectionRequired()) chosen = v;
+                }
+            }
+        } catch (Exception ignored) { }
+        if (chosen != null) tts.setVoice(chosen);
+        else tts.setLanguage(Locale.UK);
+        tts.setSpeechRate(rate);
+        tts.setPitch(pitch);
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis");
     }
 
     private void listen(String lang) {
@@ -94,9 +127,9 @@ public class MainActivity extends Activity {
         if (recognizer != null) recognizer.destroy();
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
         recognizer.setRecognitionListener(new RecognitionListener() {
-            @Override public void onReadyForSpeech(Bundle b) { js("__speech", "start", null); }
+            @Override public void onReadyForSpeech(Bundle b) { speech("start", ""); }
             @Override public void onPartialResults(Bundle b) { send("partial", b); }
-            @Override public void onResults(Bundle b) { send("final", b); js("__speech", "end", null); }
+            @Override public void onResults(Bundle b) { send("final", b); }
             @Override public void onError(int code) {
                 fail(code == SpeechRecognizer.ERROR_NO_MATCH || code == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                         ? "no-speech" : "recognizer error " + code);
@@ -116,12 +149,12 @@ public class MainActivity extends Activity {
 
     private void send(String type, Bundle b) {
         ArrayList<String> list = b.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-        if (list != null && !list.isEmpty()) js("__speech", type, list.get(0));
+        if (list != null && !list.isEmpty()) speech(type, list.get(0));
+        else if (type.equals("final")) fail("no-speech");
     }
 
     private void fail(String error) {
-        js("__speech", "error", error);
-        js("__speech", "end", null);
+        speech("error", error);
     }
 
     @Override
@@ -129,13 +162,6 @@ public class MainActivity extends Activity {
         if (code != MIC) return;
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) listen(pendingLang);
         else fail("not-allowed");
-    }
-
-    @Override
-    protected void onActivityResult(int code, int result, Intent data) {
-        if (code != FILE || fileCallback == null) return;
-        fileCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data));
-        fileCallback = null;
     }
 
     @Override
@@ -148,31 +174,47 @@ public class MainActivity extends Activity {
     }
 
     private class Bridge {
-        @JavascriptInterface public void syncState(String json) {
-            getSharedPreferences("jarvis", MODE_PRIVATE).edit().putString("state", json).apply();
+        @JavascriptInterface public String load() {
+            return getSharedPreferences("jarvis", MODE_PRIVATE).getString("state", "");
+        }
+        @JavascriptInterface public void save(String json) {
+            getSharedPreferences("jarvis", MODE_PRIVATE).edit().putString("state", json).commit();
             TaskWidget.refresh(MainActivity.this);
         }
-        @JavascriptInterface public void copy(String text) {
-            runOnUiThread(() -> ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE))
-                    .setPrimaryClip(ClipData.newPlainText("JARVIS", text)));
-        }
-        @JavascriptInterface public void share(String text) {
-            Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
-            startActivity(Intent.createChooser(i, "Export tasks"));
-        }
-        @JavascriptInterface public void startListening(String lang) { runOnUiThread(() -> listen(lang)); }
+        @JavascriptInterface public void listen(String lang) { runOnUiThread(() -> MainActivity.this.listen(lang)); }
         @JavascriptInterface public void stopListening() {
             runOnUiThread(() -> { if (recognizer != null) recognizer.stopListening(); });
         }
-        @JavascriptInterface public void speak(String text, String lang, float rate, float pitch) {
-            tts.setLanguage(java.util.Locale.forLanguageTag(lang));
-            tts.setSpeechRate(rate);
-            tts.setPitch(pitch);
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "jarvis");
+        @JavascriptInterface public void speak(String text, String voice, float rate, float pitch) {
+            runOnUiThread(() -> {
+                if (voiceReady) { say(text, voice, rate, pitch); return; }
+                pendingSpeech = new String[]{text, voice};
+                pendingRate = rate;
+                pendingPitch = pitch;
+            });
         }
-        @JavascriptInterface public void stopSpeaking() {
-            tts.stop();
-            js("__tts", "end", null);
+        @JavascriptInterface public void stopSpeaking() { runOnUiThread(() -> tts.stop()); }
+        @JavascriptInterface public String voices() {
+            JSONArray out = new JSONArray();
+            if (!voiceReady) return "[]";
+            try {
+                for (Voice v : tts.getVoices()) {
+                    if (!v.getLocale().getLanguage().equals("en")) continue;
+                    out.put(new JSONObject().put("name", v.getName()).put("lang", v.getLocale().toLanguageTag()));
+                }
+            } catch (Exception ignored) { }
+            return out.toString();
         }
+        @JavascriptInterface public void getVoices() { open(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)); }
+        @JavascriptInterface public void timer(int seconds) {
+            open(new Intent(AlarmClock.ACTION_SET_TIMER)
+                    .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+                    .putExtra(AlarmClock.EXTRA_MESSAGE, "JARVIS")
+                    .putExtra(AlarmClock.EXTRA_SKIP_UI, true));
+        }
+    }
+
+    private void open(Intent intent) {
+        try { startActivity(intent); } catch (ActivityNotFoundException ignored) { }
     }
 }
