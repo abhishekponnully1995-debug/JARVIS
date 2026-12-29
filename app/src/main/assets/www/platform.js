@@ -4,5 +4,6 @@ const Native = window.Android || {
   save: (s) => localStorage.setItem('jarvis', s),
   speak: () => {}, stopSpeaking: () => {}, voices: () => '[]', getVoices: () => {},
   listen: () => window.onSpeech('error', 'voice is only available in the app'),
-  stopListening: () => {}, timer: () => {}
+  stopListening: () => {}, timer: () => {}, keepAwake: () => {},
+  contacts: () => '[]', call: () => {}, meeting: () => {}, share: () => {}
 };

@@ -7,7 +7,7 @@
             android:layout_weight="1" android:orientation="vertical">
             <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="J.A.R.V.I.S."
                 android:textColor="#00D4FF" android:textSize="16sp" android:textStyle="bold" android:letterSpacing="0.2"/>
-            <TextView android:id="@+id/count" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            <TextView android:id="@+id/count" android:maxLines="1" android:ellipsize="end" android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:textColor="#7EA3C4" android:textSize="12sp"/>
         </LinearLayout>
         <ImageButton android:id="@+id/speak" android:layout_width="48dp" android:layout_height="48dp"

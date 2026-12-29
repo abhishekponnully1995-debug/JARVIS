@@ -66,7 +66,19 @@ public class TaskWidget extends AppWidgetProvider {
                 open++;
             }
         } catch (Exception ignored) { }
-        v.setTextViewText(R.id.count, open == 0 ? "All clear" : open + " open");
+        String summary = open == 0 ? "All clear" : open + " open";
+        try {
+            JSONArray meetings = new JSONObject(c.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+                    .getString("state", "{}")).getJSONArray("meetings");
+            JSONObject next = null;
+            for (int i = 0; i < meetings.length(); i++) {
+                JSONObject x = meetings.getJSONObject(i);
+                if (x.optLong("at") > System.currentTimeMillis() && (next == null || x.optLong("at") < next.optLong("at"))) next = x;
+            }
+            if (next != null) summary += " · " + next.optString("title") + " "
+                    + new java.text.SimpleDateFormat("EEE h:mm a", java.util.Locale.UK).format(new java.util.Date(next.optLong("at")));
+        } catch (Exception ignored) { }
+        v.setTextViewText(R.id.count, summary);
         v.setViewVisibility(R.id.empty, open == 0 ? View.VISIBLE : View.GONE);
         v.setOnClickPendingIntent(R.id.title, launch(c, 0, null));
         v.setOnClickPendingIntent(R.id.empty, launch(c, 1, "add"));

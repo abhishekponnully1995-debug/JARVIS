@@ -5,6 +5,7 @@ class JarvisCore {
     this.commands = [];
     this.middlewares = [];
     this.listeners = new Map();
+    this.pending = null; // handler for the answer to a question JARVIS asked
   }
   on(event, fn) {
     if (!this.listeners.has(event)) this.listeners.set(event, []);
@@ -22,7 +23,14 @@ class JarvisCore {
     let reply = `I did not catch a command in "${input}". Say "help" to hear what I can do.`;
     try {
       for (const mw of this.middlewares) await mw(ctx);
-      for (const cmd of this.commands) {
+      let answered = false;
+      if (this.pending) {
+        const follow = this.pending;
+        this.pending = null;
+        const answer = /^(?:cancel|never ?mind|stop)\b/i.test(input) ? 'Very well, cancelled.' : await follow(input, ctx);
+        if (answer) { name = 'follow-up'; reply = answer; answered = true; }
+      }
+      for (const cmd of answered ? [] : this.commands) {
         const match = input.match(cmd.pattern);
         if (match) { name = cmd.name; reply = await cmd.handler(match, ctx); break; }
       }

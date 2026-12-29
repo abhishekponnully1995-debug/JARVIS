@@ -7,7 +7,7 @@ function taskPlugin(jarvis) {
   const nth = (state, n) => open(state)[parseInt(n, 10) - 1];
   jarvis.register({
     name: 'task:add',
-    pattern: /^(?:(?:add|create|new)\s+(?:a\s+)?task\s*(?:to\s+|:\s*)?|remind me to\s+|i need to\s+)(.+)/i,
+    pattern: /^(?:(?:add|create|new|assign)\s+(?:a\s+)?task\s*(?:to\s+|:\s*)?|remind me to\s+|i need to\s+)(.+)/i,
     handler: (m, { state, emit }) => {
       const high = /\b(urgent|asap|high priority)\b/i.test(m[1]);
       const text = m[1].replace(/,?\s*\b(urgent|asap|high priority)\b/gi, '').trim() || m[1];
@@ -58,7 +58,9 @@ function timePlugin(jarvis) {
       const h = new Date().getHours();
       const hello = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
       const list = numbered(state);
-      return `${hello}, ${state.settings.userName}. It is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. ` +
+      const meet = upcoming(state)[0];
+      const next = meet ? `Next: ${meet.title}, ${whenText(meet.at)}.\n` : '';
+      return `${hello}, ${state.settings.userName}. It is ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}. ` + next +
         (list.length ? `You have ${list.length} open task${list.length === 1 ? '' : 's'}.\n${list.slice(0, 4).join('\n')}` : 'Your task list is clear.');
     }
   }).register({
@@ -101,7 +103,7 @@ function utilityPlugin(jarvis) {
   }).register({
     name: 'help',
     pattern: /^(?:help|commands|what can you do)/i,
-    handler: () => 'Try: add task call the client. Complete task 1. Briefing. Set timer 10 minutes. 18% of 4500. Note: bring samples. Protocol amber.'
+    handler: () => 'Try: call Rakesh. Schedule a meeting with Anish tomorrow at 3 pm. Assign task to Silpa to send the quote. Add task call the client. Complete task 1. Briefing. Set timer 10 minutes. 18% of 4500. Note: bring samples. Protocol amber.'
   });
 }
 

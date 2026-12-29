@@ -5,6 +5,10 @@ import android.app.Activity;
 import android.content.*;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.provider.CalendarContract;
+import android.provider.ContactsContract.CommonDataKinds.Phone;
+import android.database.Cursor;
+import android.view.WindowManager;
 import android.provider.AlarmClock;
 import android.speech.tts.Voice;
 import android.os.Bundle;
@@ -19,7 +23,7 @@ import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String PAGE = "file:///android_asset/www/index.html";
-    private static final int MIC = 1;
+    private static final int MIC = 1, PHONE = 2;
     private WebView web;
     private SpeechRecognizer recognizer;
     private TextToSpeech tts;
@@ -76,6 +80,8 @@ public class MainActivity extends Activity {
     /** The widget passes an action: listen, add or briefing. */
     private void load(Intent intent) {
         String action = intent.getStringExtra("action");
+        // Opened as the phone's assistant or by a headset button
+        if (Intent.ACTION_ASSIST.equals(intent.getAction()) || Intent.ACTION_VOICE_COMMAND.equals(intent.getAction())) action = "listen";
         intent.removeExtra("action");
         web.loadUrl(PAGE + (action == null ? "" : "?action=" + action));
     }
@@ -84,6 +90,14 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         call("onRefresh");   // pick up tasks ticked off on the widget
+        call("onPaused", "false");
+    }
+
+    @Override
+    protected void onPause() {
+        call("onPaused", "true");   // never listen in the background
+        if (recognizer != null) recognizer.cancel();
+        super.onPause();
     }
 
     /** Calls a page function; arguments must already be valid JavaScript. */
@@ -159,6 +173,10 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        if (code == PHONE) {
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) call("onPermission");
+            return;
+        }
         if (code != MIC) return;
         if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) listen(pendingLang);
         else fail("not-allowed");
@@ -206,6 +224,45 @@ public class MainActivity extends Activity {
             return out.toString();
         }
         @JavascriptInterface public void getVoices() { open(new Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)); }
+        @JavascriptInterface public String contacts(String name) {
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                runOnUiThread(() -> requestPermissions(new String[]{
+                        Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE}, PHONE));
+                return "permission";
+            }
+            JSONArray out = new JSONArray();
+            java.util.HashSet<String> seen = new java.util.HashSet<>();
+            Uri uri = Uri.withAppendedPath(Phone.CONTENT_FILTER_URI, Uri.encode(name));
+            try (Cursor c = getContentResolver().query(uri, new String[]{Phone.DISPLAY_NAME, Phone.NUMBER}, null, null, null)) {
+                while (c != null && c.moveToNext() && out.length() < 3) {
+                    String digits = c.getString(1).replaceAll("[^0-9]", "");
+                    if (seen.add(digits.substring(Math.max(0, digits.length() - 10)))) {
+                        out.put(new JSONObject().put("name", c.getString(0)).put("number", c.getString(1)));
+                    }
+                }
+            } catch (Exception ignored) { }
+            return out.toString();
+        }
+        @JavascriptInterface public void call(String number) {
+            boolean direct = checkSelfPermission(Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED;
+            open(new Intent(direct ? Intent.ACTION_CALL : Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)));
+        }
+        @JavascriptInterface public void meeting(String title, String begin) {
+            long start = Long.parseLong(begin);
+            open(new Intent(Intent.ACTION_INSERT, CalendarContract.Events.CONTENT_URI)
+                    .putExtra(CalendarContract.Events.TITLE, title)
+                    .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
+                    .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, start + 3600000L));
+        }
+        @JavascriptInterface public void share(String text) {
+            open(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Send task"));
+        }
+        @JavascriptInterface public void keepAwake(boolean on) {
+            runOnUiThread(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
         @JavascriptInterface public void timer(int seconds) {
             open(new Intent(AlarmClock.ACTION_SET_TIMER)
                     .putExtra(AlarmClock.EXTRA_LENGTH, seconds)
